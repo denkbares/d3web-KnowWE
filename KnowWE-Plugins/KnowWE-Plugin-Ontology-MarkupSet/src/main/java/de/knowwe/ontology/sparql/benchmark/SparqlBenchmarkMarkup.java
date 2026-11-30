@@ -44,10 +44,21 @@ public class SparqlBenchmarkMarkup extends DefaultMarkupType {
 	public static final String WARMUP = "warmup";
 	public static final String RUNS = "runs";
 	public static final String TIMEOUT = SparqlMarkupType.TIMEOUT;
+	public static final String MODE = "mode";
 
 	public static final int DEFAULT_WARMUP = 1;
 	public static final int DEFAULT_RUNS = 3;
 	public static final long DEFAULT_TIMEOUT = TimeUnit.MINUTES.toMillis(5);
+
+	/**
+	 * How the queries are run: one after another, or all at once (the thread pools of the ontologies decide how many of
+	 * them really run in parallel).
+	 */
+	public enum Mode {
+		sequential, parallel, both
+	}
+
+	public static final Mode DEFAULT_MODE = Mode.both;
 
 	private static final DefaultMarkup MARKUP;
 
@@ -59,13 +70,21 @@ public class SparqlBenchmarkMarkup extends DefaultMarkupType {
 		MARKUP.addAnnotationRenderer(RUNS, NothingRenderer.getInstance());
 		MARKUP.addAnnotation(TIMEOUT, false, Pattern.compile("\\d+(\\.\\d+)?|" + TimeStampType.DURATION));
 		MARKUP.addAnnotationRenderer(TIMEOUT, NothingRenderer.getInstance());
+		MARKUP.addAnnotation(MODE, false, Mode.class);
+		MARKUP.addAnnotationRenderer(MODE, NothingRenderer.getInstance());
 
 		MARKUP.setDocumentation("""
 				Runs all SPARQL queries of the wiki to measure the performance of the triple store.
 				<p>The tool <i>Run SPARQL benchmark</i> collects the queries of all markups with a SPARQL query
-				(e.g. <code>%%Sparql</code>), runs each of them one after another, first the warmup runs and then the
-				measured runs, always without the result cache. A query that is used by several markups on the same
-				ontology is run only once. A query is not run any further after its first failure (e.g. a timeout).</p>
+				(e.g. <code>%%Sparql</code>) and runs them, first the warmup runs and then the measured runs, always
+				without the result cache. A query that is used by several markups on the same ontology is run only once.
+				A query is not run any further after its first failure (e.g. a timeout).</p>
+				<p>In the mode <code>sequential</code> the queries run one after another, each query with all its runs.
+				In the mode <code>parallel</code> each run starts all queries at once and waits for all of them; the
+				SPARQL thread pool of each ontology (system property <code>semanticcore.sparql.threads.count</code>,
+				default: number of processors - 1) decides how many really run in parallel. The durations of the single
+				queries then include waiting for the others. For each mode the time for one pass over all queries is
+				reported: the sum of the medians (sequential) or the median of the durations of the runs (parallel).</p>
 				<p>The durations of each query and a summary are written to the log of the wiki (logger
 				<code>de.knowwe.ontology.sparql.benchmark</code>), the slowest queries are also shown below the markup.
 				The measured time includes waiting for a free thread of the SPARQL thread pool, so the wiki should be
@@ -85,6 +104,13 @@ public class SparqlBenchmarkMarkup extends DefaultMarkupType {
 				.setDocumentation("Timeout of each run of a query, as duration or in seconds (default is 5 min). It "
 								  + "replaces the timeouts of the markups of the queries.")
 				.setExample("@" + TIMEOUT + ": 2min");
+		MARKUP.getAnnotation(MODE)
+				.setDocumentation("Runs the queries one after another, all at once, or first one after another and "
+								  + "then all at once (default is <code>" + DEFAULT_MODE + "</code>).")
+				.setValueDocumentation(Mode.sequential.name(), "One query after another.")
+				.setValueDocumentation(Mode.parallel.name(), "All queries at once, as far as the SPARQL thread pools allow.")
+				.setValueDocumentation(Mode.both.name(), "First sequential, then parallel.")
+				.setExample("@" + MODE + ": " + Mode.parallel);
 	}
 
 	public SparqlBenchmarkMarkup() {
@@ -97,6 +123,17 @@ public class SparqlBenchmarkMarkup extends DefaultMarkupType {
 
 	public static int getRuns(Section<SparqlBenchmarkMarkup> section) {
 		return getNumber(section, RUNS, DEFAULT_RUNS);
+	}
+
+	public static Mode getMode(Section<SparqlBenchmarkMarkup> section) {
+		String value = getAnnotation(section, MODE);
+		if (value == null) return DEFAULT_MODE;
+		try {
+			return Mode.valueOf(value.trim());
+		}
+		catch (IllegalArgumentException e) {
+			return DEFAULT_MODE;
+		}
 	}
 
 	public static long getTimeout(Section<SparqlBenchmarkMarkup> section) {

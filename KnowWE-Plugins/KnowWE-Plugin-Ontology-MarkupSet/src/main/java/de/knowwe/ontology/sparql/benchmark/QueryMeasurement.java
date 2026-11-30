@@ -40,9 +40,9 @@ public class QueryMeasurement {
 	private final String coreName;
 	private final String query;
 	private final int occurrences;
-	private final List<Long> durations = new ArrayList<>();
-	private int rows = -1;
-	private String error = null;
+	private final List<Long> durations = Collections.synchronizedList(new ArrayList<>());
+	private volatile int rows = -1;
+	private volatile String error = null;
 
 	public QueryMeasurement(@NotNull String title, @NotNull String sectionId, @NotNull String coreName, @NotNull String query, int occurrences) {
 		this.title = title;
@@ -94,7 +94,9 @@ public class QueryMeasurement {
 	}
 
 	public List<Long> getDurations() {
-		return Collections.unmodifiableList(durations);
+		synchronized (durations) {
+			return new ArrayList<>(durations);
+		}
 	}
 
 	/**
@@ -118,6 +120,14 @@ public class QueryMeasurement {
 	 * number of runs, it is the mean of the two middle values (rounded down).
 	 */
 	public long getMedian() {
+		return median(getDurations());
+	}
+
+	/**
+	 * Returns the median of the given durations, or -1 if there are none. For an even number of durations, it is the
+	 * mean of the two middle values (rounded down).
+	 */
+	static long median(List<Long> durations) {
 		if (durations.isEmpty()) return -1;
 		List<Long> sorted = new ArrayList<>(durations);
 		Collections.sort(sorted);
@@ -127,10 +137,10 @@ public class QueryMeasurement {
 	}
 
 	public long getMin() {
-		return durations.stream().mapToLong(Long::longValue).min().orElse(-1);
+		return getDurations().stream().mapToLong(Long::longValue).min().orElse(-1);
 	}
 
 	public long getMax() {
-		return durations.stream().mapToLong(Long::longValue).max().orElse(-1);
+		return getDurations().stream().mapToLong(Long::longValue).max().orElse(-1);
 	}
 }

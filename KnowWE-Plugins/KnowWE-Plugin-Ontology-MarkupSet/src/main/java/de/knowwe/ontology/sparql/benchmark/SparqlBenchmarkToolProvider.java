@@ -19,15 +19,21 @@
 
 package de.knowwe.ontology.sparql.benchmark;
 
+import java.util.Arrays;
+
+import de.knowwe.core.Attributes;
 import de.knowwe.core.kdom.parsing.Section;
 import de.knowwe.core.kdom.parsing.Sections;
+import de.knowwe.core.user.UserContext;
 import de.knowwe.core.utils.progress.LongOperation;
 import de.knowwe.core.utils.progress.LongOperationToolProvider;
+import de.knowwe.tools.DefaultTool;
 import de.knowwe.tools.Tool;
 import de.knowwe.util.Icon;
 
 /**
- * Offers the tool to start the {@link SparqlBenchmarkOperation} of a {@link SparqlBenchmarkMarkup}.
+ * Offers the tools to start the {@link SparqlBenchmarkOperation} of a {@link SparqlBenchmarkMarkup} and to download
+ * the results of its last run as Excel file.
  *
  * @author Albrecht Striffler (denkbares GmbH)
  * @created 30.11.2026
@@ -38,6 +44,18 @@ public class SparqlBenchmarkToolProvider extends LongOperationToolProvider {
 		super(Icon.TACHOMETER, "Run SPARQL benchmark",
 				"Runs all SPARQL queries of the wiki several times without the result cache and logs their durations.",
 				Tool.CATEGORY_EXECUTE);
+	}
+
+	@Override
+	public Tool[] getTools(Section<?> section, UserContext userContext) {
+		Tool[] tools = super.getTools(section, userContext);
+		Tool[] result = Arrays.copyOf(tools, tools.length + 1);
+		result[tools.length] = new DefaultTool(Icon.DOWNLOAD, "Download benchmark results",
+				"Downloads the results of the last SPARQL benchmark as Excel file, with all queries.",
+				"action/SparqlBenchmarkDownloadAction?" + Attributes.SECTION_ID + "=" + section.getID()
+				+ "&amp;_=" + System.currentTimeMillis(),
+				Tool.ActionType.HREF, Tool.CATEGORY_DOWNLOAD);
+		return result;
 	}
 
 	@Override

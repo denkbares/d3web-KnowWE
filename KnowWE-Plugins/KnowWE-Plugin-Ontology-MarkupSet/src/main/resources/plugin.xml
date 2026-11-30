@@ -153,6 +153,14 @@
 		<parameter id="scope" value="SparqlBenchmark" />
 	</extension>
 
+	<extension plugin-id="KnowWEExtensionPoints" point-id="Action" id="SparqlBenchmarkDownloadAction">
+		<parameter id="class" value="de.knowwe.ontology.sparql.benchmark.SparqlBenchmarkDownloadAction" />
+		<parameter id="name" value="SparqlBenchmarkDownloadAction" />
+		<parameter id="description" value="Downloads the results of the last SPARQL benchmark as Excel file." />
+		<parameter id="version" value="1.0" />
+		<parameter id="priority" value="5" />
+	</extension>
+
 	<extension plugin-id="KnowWE-Plugin-Ontology-MarkupSet" point-id="SparqlResultNodeRenderer"
 		id="DecodeUrlNodeRenderer">
 		<parameter id="class" value="de.knowwe.ontology.sparql.DecodeUrlNodeRenderer" />
