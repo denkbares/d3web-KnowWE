@@ -74,6 +74,7 @@ import de.knowwe.ontology.kdom.resource.Resource;
 import de.knowwe.rdf2go.Rdf2GoCore;
 import de.knowwe.rdf2go.utils.Rdf2GoUtils;
 import de.knowwe.core.Environment;
+import de.knowwe.core.utils.TimeLimitedInputStream;
 
 /**
  * Adds the all the terms of the statements that are in the repository by default or are added via import to the {@link
@@ -91,6 +92,7 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 	static final int DEFAULT_READ_TIMEOUT_MILLIS = (int) TimeUnit.SECONDS.toMillis(60);
 	private static volatile int connectTimeoutMillis = DEFAULT_CONNECT_TIMEOUT_MILLIS;
 	private static volatile int readTimeoutMillis = DEFAULT_READ_TIMEOUT_MILLIS;
+	private static volatile long downloadTimeLimitMillis = TimeLimitedInputStream.DOWNLOAD_TIME_LIMIT_MILLIS;
 
 	private static final Map<String, TermCache> importCache = new HashMap<>();
 	private final AtomicLong threadCount = new AtomicLong(1);
@@ -354,8 +356,9 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 	}
 
 	/**
-	 * Downloads the content of the specified URL into the specified file, with connect and read timeouts, so an
-	 * unresponsive server results in an exception instead of blocking the calling thread forever.
+	 * Downloads the content of the specified URL into the specified file, with connect and read timeouts and a time
+	 * limit for the whole download, so an unresponsive or a slowly sending server results in an exception instead of
+	 * blocking the calling thread forever.
 	 *
 	 * @return the Content-Location of the response, null if the server sent none
 	 */
@@ -366,7 +369,7 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 		}
 		connection.setConnectTimeout(connectTimeoutMillis);
 		connection.setReadTimeout(readTimeoutMillis);
-		try (InputStream stream = connection.getInputStream()) {
+		try (InputStream stream = new TimeLimitedInputStream(connection.getInputStream(), downloadTimeLimitMillis, "Downloading " + url)) {
 			Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING);
 			// header names are case-insensitive, unlike the keys of getHeaderFields()
 			return connection.getHeaderField("Content-Location");
@@ -391,8 +394,17 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 	 * for the default timeouts.
 	 */
 	static void setDownloadTimeouts(int connectTimeoutMillis, int readTimeoutMillis) {
+		setDownloadTimeouts(connectTimeoutMillis, readTimeoutMillis, TimeLimitedInputStream.DOWNLOAD_TIME_LIMIT_MILLIS);
+	}
+
+	/**
+	 * Sets the connect and read timeouts and the time limit for the whole download of ontologies imported from a URL.
+	 * For tests, which cannot wait for the defaults.
+	 */
+	static void setDownloadTimeouts(int connectTimeoutMillis, int readTimeoutMillis, long downloadTimeLimitMillis) {
 		InitTerminologyHandler.connectTimeoutMillis = connectTimeoutMillis;
 		InitTerminologyHandler.readTimeoutMillis = readTimeoutMillis;
+		InitTerminologyHandler.downloadTimeLimitMillis = downloadTimeLimitMillis;
 	}
 
 	@NotNull

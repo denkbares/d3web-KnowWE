@@ -72,6 +72,7 @@ import de.knowwe.kdom.defaultMarkup.DefaultMarkupType;
 import de.knowwe.util.CredentialProvider;
 import de.knowwe.util.CredentialProviders;
 import de.knowwe.core.EnvironmentService;
+import de.knowwe.core.utils.TimeLimitedInputStream;
 
 import static de.knowwe.core.kdom.parsing.Sections.$;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -301,7 +302,9 @@ public abstract class AttachmentUpdateMarkup extends DefaultMarkupType {
 					}
 				}
 
-				InputStream connectionStream = getConnectionStream(section, connection);
+				// the read timeout applies to each read only, the whole download gets a time limit too
+				InputStream connectionStream = new TimeLimitedInputStream(getConnectionStream(section, connection),
+						TimeLimitedInputStream.DOWNLOAD_TIME_LIMIT_MILLIS, "Downloading " + url);
 
 				connectionStream = applyReplacements(section, connectionStream);
 

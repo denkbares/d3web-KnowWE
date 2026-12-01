@@ -51,6 +51,7 @@ import de.knowwe.core.wikiConnector.WikiConnector;
 import de.knowwe.event.ArticleManagerCommitDoneEvent;
 import de.knowwe.event.ArticleUpdateEvent;
 import de.knowwe.kdom.attachment.AttachmentUpdateMarkup;
+import de.knowwe.core.utils.TimeLimitedInputStream;
 
 import static de.knowwe.core.kdom.parsing.Sections.$;
 
@@ -558,7 +559,9 @@ public final class InterWikiImportUpdateService implements EnvironmentService {
 			throw new IOException("Unexpected response " + responseCode + " while polling " + url);
 		}
 
-		try (InputStream inputStream = connection.getInputStream()) {
+		// the read timeout applies to each read only, the whole response gets a time limit too
+		try (InputStream inputStream = new TimeLimitedInputStream(connection.getInputStream(),
+				TimeLimitedInputStream.DOWNLOAD_TIME_LIMIT_MILLIS, "Polling " + url)) {
 			return InterWikiChanges.fromJson(Strings.readStream(inputStream));
 		}
 		finally {

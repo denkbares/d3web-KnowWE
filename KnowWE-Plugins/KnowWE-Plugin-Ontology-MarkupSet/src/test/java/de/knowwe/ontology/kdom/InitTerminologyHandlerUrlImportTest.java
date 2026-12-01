@@ -120,6 +120,35 @@ public class InitTerminologyHandlerUrlImportTest {
 	}
 
 	@Test(timeout = 120000)
+	public void slowlySendingServerDoesNotStopTheCompilation() throws Exception {
+		// each read gets a byte within its timeout, only the whole download takes forever
+		InitTerminologyHandler.setDownloadTimeouts(1000, 1000, 1500);
+		CountDownLatch released = new CountDownLatch(1);
+		server.createContext("/dripping", exchange -> {
+			exchange.sendResponseHeaders(200, 0);
+			try (OutputStream body = exchange.getResponseBody()) {
+				while (!released.await(200, TimeUnit.MILLISECONDS)) {
+					body.write('#');
+					body.flush();
+				}
+			}
+			catch (IOException | InterruptedException e) {
+				// the client gave up
+			}
+			exchange.close();
+		});
+		try {
+			Article article = registerImport("Dripping", "/dripping");
+			assertTrue("compilation did not finish while the server was sending slowly", awaitCompilation());
+			assertTrue("missing error for the failed download, messages: " + errors(article),
+					errors(article).contains("Unable to cache ontology file") && errors(article).contains("took longer than 1500 ms"));
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
+	@Test(timeout = 120000)
 	public void importedOntologyIsStoredAndCompiled() throws Exception {
 		server.createContext("/ontology", exchange -> {
 			// content negotiation, the extension of the attachment is taken from the Content-Location
