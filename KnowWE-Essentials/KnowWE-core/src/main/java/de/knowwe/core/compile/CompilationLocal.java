@@ -197,10 +197,42 @@ public final class CompilationLocal<E> {
 			return getCached(compiler, cacheKey, supplier);
 		}
 		else {
-			Map<Object, CompilationLocal<?>> cache = cache(compiler).byCompiler.computeIfAbsent(compiler, cm -> new ConcurrentHashMap<>());
-			//noinspection unchecked
-			return cache.containsKey(cacheKey) ? (L) cache.get(cacheKey).get() : supplier.get();
+			return getComputedOrUncached(cache(compiler).byCompiler.getOrDefault(compiler, Map.of()), cacheKey, supplier);
 		}
+	}
+
+	/**
+	 * Get the object provided by the supplier either freshly generated, or if still valid, from the cache. It will
+	 * only be stored in the cache if the provided condition of the boolean supplier is true. Use this method, if the
+	 * object should be cached independently of a specific compiler. It will be available/valid during the current
+	 * compilation of the given CompilerManager. It will be cleared, as soon as the CompilerManager starts the next
+	 * compilation. Use method {@link #removeCache(CompilerManager, Object)} to remove the cached object even sooner.
+	 *
+	 * @param compilerManager the CompilerManager the cache refers to
+	 * @param cacheKey        the object by which the supplier/result is cached
+	 * @param supplier        the supplier generating the object to be cached
+	 * @param condition       the condition when the object provided by the supplier should be stored in the cache
+	 * @param <L>             the type of the object to be generated
+	 * @return a cached or newly generated instance of the object provided by the supplier
+	 */
+	public static <L> L getCachedIf(@NotNull CompilerManager compilerManager, @NotNull Object cacheKey, @NotNull Supplier<L> supplier, @NotNull BooleanSupplier condition) {
+		if (condition.getAsBoolean()) {
+			return getCached(compilerManager, cacheKey, supplier);
+		}
+		else {
+			return getComputedOrUncached(compilerManager.getCompilationLocals().byManager, cacheKey, supplier);
+		}
+	}
+
+	/**
+	 * The value already computed for the key, otherwise a value computed by the supplier without storing it: not even in
+	 * an entry another thread has created but not computed yet.
+	 */
+	private static <L> L getComputedOrUncached(Map<Object, CompilationLocal<?>> cache, Object cacheKey, Supplier<L> supplier) {
+		CompilationLocal<?> local = cache.get(cacheKey);
+		Object value = local == null ? null : local.variable;
+		//noinspection unchecked
+		return value == null ? supplier.get() : (L) value;
 	}
 
 	/**

@@ -39,6 +39,8 @@ import com.denkbares.semanticcore.config.RepositoryConfig;
 import com.denkbares.strings.Identifier;
 import com.denkbares.strings.Strings;
 import de.knowwe.core.compile.AbstractPackageCompiler;
+import de.knowwe.core.compile.CompilationLocal;
+import de.knowwe.core.compile.CompilerManager;
 import de.knowwe.core.compile.IncrementalCompiler;
 import de.knowwe.core.compile.ParallelScriptCompiler;
 import de.knowwe.core.compile.Priority;
@@ -165,11 +167,34 @@ public class OntologyCompiler extends AbstractPackageCompiler
 	 * Gets the Rdf2GoCore of this OntologyCompiler. Setting the boolean <tt>committed</tt> to true will make sure, that
 	 * when calling this method during compilation of the same compiler, all statements of the previous compile priority
 	 * are committed and can be accessed via SPARQL. This can however come with negative effects on performance.
+	 * <p>
+	 * Only compile threads commit: other threads, e.g. rendering a page while the compilation is running, get the core
+	 * with the state of the last commit, and must not publish the statements of the compilation halfway through. So they
+	 * must not cache what they compute from it for the compilation, see {@link #mayCacheCoreValues()}.
 	 *
 	 * @param committed decides whether the currenlty added statements should be committed when requesting the core
-	 *                  during compilation
+	 *                  during compilation (in compile threads only)
 	 * @return the Rdf2GoCore of this compiler
 	 */
+	/**
+	 * Whether the current thread may cache what it reads from the core of this compiler for the compilation, e.g. as
+	 * the condition of {@link CompilationLocal#getCachedIf}. Use it for
+	 * every cached value read from the core, also for values derived from such a value.
+	 * <p>
+	 * Not while this compiler is compiling, from the start of the compilation until it is done and has committed, and
+	 * the current thread is not one of the compile threads, e.g. it renders a page meanwhile: the core it gets has not
+	 * been committed for it (see {@link #getRdf2GoCore(boolean)}), or is just being torn down and rebuilt. The compile
+	 * scripts would get the incomplete value from the cache, as would the renderings after the compilation, until this
+	 * compiler compiles again. Such a thread still gets what the compile threads have cached.
+	 */
+	public boolean mayCacheCoreValues() {
+		if (CompilerManager.isCompileThread()) return true;
+		CompilerManager compilerManager = getCompilerManager();
+		if (compilerManager == null) return true;
+		Priority priority = compilerManager.getCurrentCompilePriority(this);
+		return priority == null || priority.equals(Priority.DONE);
+	}
+
 	public Rdf2GoCore getRdf2GoCore(boolean committed) {
 
 		if (rdf2GoCore == null) {
@@ -177,7 +202,7 @@ public class OntologyCompiler extends AbstractPackageCompiler
 			return null;
 			//return new Rdf2GoCore(RepositoryConfigs.get(RdfConfig.class));
 		}
-		if (!committed) return rdf2GoCore;
+		if (!committed || !CompilerManager.isCompileThread()) return rdf2GoCore;
 
 		if (getCompileSection().getArticleManager() == null) return rdf2GoCore;
 
