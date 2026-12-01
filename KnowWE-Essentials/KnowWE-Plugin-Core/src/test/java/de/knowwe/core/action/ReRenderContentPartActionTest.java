@@ -6,9 +6,15 @@ package de.knowwe.core.action;
 
 import java.lang.reflect.Proxy;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -87,6 +93,95 @@ public class ReRenderContentPartActionTest {
 		@Override public boolean cancel(boolean mayInterruptIfRunning) {
 			cancellations.incrementAndGet();
 			return super.cancel(mayInterruptIfRunning);
+		}
+	}
+
+	/**
+	 * A render stuck in a wait without time limit (e.g. for a query) must not keep its thread when a newer request for
+	 * the same section replaces it: otherwise every retry of the user collects one more stuck thread.
+	 */
+	@Test
+	public void replacedRenderIsInterrupted() throws Exception {
+		String key = "rerender-test-" + UUID.randomUUID();
+		CountDownLatch rendering = new CountDownLatch(1);
+		CompletableFuture<Boolean> interrupted = new CompletableFuture<>();
+		AwaitedRender stuck = new AwaitedRender(() -> {
+			rendering.countDown();
+			try {
+				new CountDownLatch(1).await(); // never counted down
+			}
+			catch (InterruptedException e) {
+				interrupted.complete(true);
+			}
+			return "outdated";
+		});
+		ExecutorService renderThread = Executors.newSingleThreadExecutor();
+		ExecutorService requestThread = Executors.newSingleThreadExecutor();
+		try {
+			renderThread.execute(stuck);
+			assertTrue(rendering.await(5, TimeUnit.SECONDS));
+			Future<String> firstRequest = requestThread.submit(
+					() -> ReRenderContentPartAction.awaitRenderAndCancelPrevious(null, key, stuck));
+			assertTrue(stuck.awaiting.get(5, TimeUnit.SECONDS));
+
+			assertEquals("current", ReRenderContentPartAction.awaitRenderAndCancelPrevious(
+					null, key, CompletableFuture.completedFuture("current")));
+
+			assertNull("The replaced request gets no result", firstRequest.get(5, TimeUnit.SECONDS));
+			assertTrue("The replaced render must be interrupted", interrupted.get(5, TimeUnit.SECONDS));
+		}
+		finally {
+			renderThread.shutdownNow();
+			requestThread.shutdownNow();
+			assertTrue(renderThread.awaitTermination(5, TimeUnit.SECONDS));
+			assertTrue(requestThread.awaitTermination(5, TimeUnit.SECONDS));
+		}
+	}
+
+	/**
+	 * The renders run in a pool of limited size. If all its threads are busy, e.g. stuck in renders that ignore the
+	 * interrupt, a request renders in its own thread, as it did before the pool existed, so the user still gets the
+	 * content and the number of render threads does not grow with every retry.
+	 */
+	@Test
+	public void rendersBeyondTheLimitOfThePoolRunInTheRequestThread() throws Exception {
+		ThreadPoolExecutor executor = ReRenderContentPartAction.createExecutor(2);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch busy = new CountDownLatch(2);
+		try {
+			for (int i = 0; i < 2; i++) {
+				executor.submit(() -> {
+					busy.countDown();
+					release.await();
+					return null;
+				});
+			}
+			assertTrue(busy.await(5, TimeUnit.SECONDS));
+
+			Future<Thread> render = executor.submit(Thread::currentThread);
+
+			assertSame(Thread.currentThread(), render.get(5, TimeUnit.SECONDS));
+			assertEquals(2, executor.getLargestPoolSize());
+		}
+		finally {
+			release.countDown();
+			executor.shutdownNow();
+			assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+		}
+	}
+
+	/** A render task as the pool runs it, telling when a request waits for it. */
+	private static final class AwaitedRender extends FutureTask<String> {
+		final CompletableFuture<Boolean> awaiting = new CompletableFuture<>();
+
+		AwaitedRender(Callable<String> render) {
+			super(render);
+		}
+
+		@Override
+		public String get() throws InterruptedException, ExecutionException {
+			awaiting.complete(true);
+			return super.get();
 		}
 	}
 

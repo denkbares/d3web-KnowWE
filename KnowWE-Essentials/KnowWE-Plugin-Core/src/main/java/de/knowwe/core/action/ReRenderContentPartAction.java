@@ -31,8 +31,10 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import jakarta.servlet.ServletContext;
@@ -75,12 +77,27 @@ public class ReRenderContentPartAction extends AbstractAction {
 	 */
 	public static final String PAGE_INSTANCE = "pageInstance";
 
+	/**
+	 * The maximum number of threads rendering in the background. Renders beyond it run in the thread of their request.
+	 */
+	private static final int MAX_RENDER_THREADS = 100;
 	private static final AtomicLong THREAD_COUNTER = new AtomicLong();
-	private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(runnable -> {
-		Thread thread = new Thread(runnable, "Rerender-Thread-" + THREAD_COUNTER.incrementAndGet());
-		thread.setDaemon(true);
-		return thread;
-	});
+	private static final ExecutorService EXECUTOR = createExecutor(MAX_RENDER_THREADS);
+
+	/**
+	 * Creates the pool rendering in the background: threads are created on demand and end after a minute without
+	 * work, like in a cached thread pool, but there are at most the given number of them. If all of them are busy, e.g.
+	 * stuck in renders that do not end, a render runs in the thread submitting it, i.e. the thread of its request, as
+	 * before there was a pool. So the user still gets the content, but the number of threads does not grow with
+	 * every request that replaces a stuck one.
+	 */
+	static ThreadPoolExecutor createExecutor(int maximumThreads) {
+		return new ThreadPoolExecutor(0, maximumThreads, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
+			Thread thread = new Thread(runnable, "Rerender-Thread-" + THREAD_COUNTER.incrementAndGet());
+			thread.setDaemon(true);
+			return thread;
+		}, new ThreadPoolExecutor.CallerRunsPolicy());
+	}
 
 	private static final Map<String, Future<String>> RENDER_FUTURES = new ConcurrentHashMap<>();
 
@@ -164,8 +181,10 @@ public class ReRenderContentPartAction extends AbstractAction {
 		try {
 			Future<String> previous = RENDER_FUTURES.put(key, renderFuture);
 			if (previous != null) {
-				// previous render thread will move to CancellationException catch block and finishes
-				previous.cancel(false);
+				// The previous request will move to the CancellationException catch block and finish. Its render is
+				// interrupted, as nobody waits for its result any longer: a render stuck in a wait without time limit
+				// would otherwise keep its thread forever, and every further request would leave one more of them.
+				previous.cancel(true);
 			}
 			return renderFuture.get();
 		}
