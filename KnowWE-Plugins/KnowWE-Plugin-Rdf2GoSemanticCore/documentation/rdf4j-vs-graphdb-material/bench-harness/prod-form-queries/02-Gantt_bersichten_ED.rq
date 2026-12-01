@@ -1,0 +1,314 @@
+PREFIX lns: <http://localhost:8095/KnowWE/Wiki.jsp?page=>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos
+WHERE {
+		
+	{
+		?Process rdf:type lns:RMOA.
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	} UNION {
+		?Process rdf:type lns:SVHC.
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	} UNION {
+		?Process rdf:type lns:SEV .
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	} UNION {
+		?Process rdf:type lns:Beschraenkung.
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	} UNION { 
+		?Process rdf:type lns:CLH.
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	} UNION {
+		?Process rdf:type lns:Stoffgruppe.
+		?Process rdfs:label ?ProcessLabel .
+		?Process lns:hasMemosLink ?Memos .
+	}
+
+	#{ ?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp } UNION { ?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp }
+	#{ ?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp } UNION { ?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp }
+	FILTER (!REGEX(STR(?EC_tmp), "123-45-6"))
+	
+	BIND(?EC_tmp AS ?EC)
+		
+	?Process lns:hasSession ?Session .
+
+
+	{ 
+		?Substance rdf:type lns:Substance .
+		?Substance rdfs:label ?SubstanceLabel .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstSubstance+Name> ?Name_tmp2 .
+		BIND (CONCAT("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name)
+		?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp .
+		BIND ("S" AS ?Typ)
+	} UNION {
+		?Substance rdf:type lns:Stoffgruppe .
+		?Substance rdfs:label ?SubstanceLabel .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Name> ?Name_tmp2 .
+		BIND (CONCAT("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name)
+		?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp .
+		BIND ("SG" AS ?Typ)
+	}
+
+	{
+		### RMOA ###
+
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_RMOA> .
+		BIND(CONCAT("[RMOA|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactRMOA1 .
+		?FactRMOA1 lns:hasTerminologyObject/rdfs:label "RMOA_Jahr" .
+		?FactRMOA1 lns:hasFormattedValue ?BewertungsjahrRMOA .
+		BIND (IF(REGEX(STR(?BewertungsjahrRMOA), "UNKNOWN"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrRMOA))) AS ?Jahr)
+		
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactRMOA4 .
+			?FactRMOA4 lns:hasTerminologyObject/rdfs:label "RMOA_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactRMOA4 lns:hasValue ?Zuständigkeit .
+		}
+		
+	} UNION {
+	
+		### SEV ###
+	
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_SEV> .
+			
+		?Session lns:hasFact ?FactBesorgnis .
+		?FactBesorgnis lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus_Besorgnis" .
+		?FactBesorgnis lns:hasValue ?BesorgnisSEV .
+		BIND(?BesorgnisSEV AS ?Besorgnis)
+		
+		#BIND(CONCAT("SEV") AS ?Prozess)
+		BIND(CONCAT("[SEV|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactSEV1 .
+		?FactSEV1 lns:hasTerminologyObject/rdfs:label "SEV_Jahr" .
+		?FactSEV1 lns:hasFormattedValue ?BewertungsjahrSEV .
+		BIND (IF(REGEX(STR(?BewertungsjahrSEV), "UNKNOWN"), CONCAT("%%(color:gray)SEV Start:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)SEV Start:%% ", STR(?BewertungsjahrSEV))) AS ?Jahr)
+		
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Abgeschlossen (UBA)" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSEV4 .
+			?FactSEV4 lns:hasTerminologyObject/rdfs:label "SEV_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactSEV4 lns:hasValue ?Zuständigkeit .
+		}
+		
+	} UNION {
+	
+		### SVHC ###
+		
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_SVHC> .
+		#BIND("SVHC" AS ?Prozess)
+		BIND(CONCAT("[SVHC|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactSVHC1 .
+		?FactSVHC1 lns:hasTerminologyObject/rdfs:label "SVHC_Jahr" .
+		?FactSVHC1 lns:hasFormattedValue ?BewertungsjahrSVHC .
+		
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSVHC4 .
+			?FactSVHC4 lns:hasTerminologyObject/rdfs:label "SVHC_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactSVHC4 lns:hasValue ?Zuständigkeit .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSVHCBesorgnis .
+			?FactSVHCBesorgnis lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus_Besorgnis" .
+			?FactSVHCBesorgnis lns:hasValue ?Besorgnis .
+		}
+		
+	} UNION {
+	
+		### Beschränkung ###
+	
+		?Process lns:hasEstablished/rdfs:label "Prozess_Beschränkung" .
+		#BIND("Beschränkung" AS ?Prozess)
+		BIND(CONCAT("[Beschränkung|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactBeschränkung1 .
+		?FactBeschränkung1 lns:hasTerminologyObject/rdfs:label "Beschränkung_Jahr" .
+		?FactBeschränkung1 lns:hasFormattedValue ?BewertungsjahrBeschränkung .
+		BIND (IF(REGEX(STR(?BewertungsjahrBeschränkung), "UNKNOWN"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrBeschränkung))) AS ?Jahr)
+		
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactBeschränkung4 .
+			?FactBeschränkung4 lns:hasTerminologyObject/rdfs:label "Beschränkung_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactBeschränkung4 lns:hasValue ?Zuständigkeit .
+		}
+
+	} UNION {
+	
+		### EK ###
+	
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_EK> .
+		#BIND("CLH" AS ?Prozess)
+		BIND(CONCAT("[CLH|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		OPTIONAL{
+		?Session lns:hasFact ?FactEK1 .
+		?FactEK1 lns:hasTerminologyObject/rdfs:label "E+K_Jahr" .
+		?FactEK1 lns:hasFormattedValue ?BewertungsjahrCLH .
+		BIND (IF(REGEX(STR(?BewertungsjahrCLH), "UNKNOWN"), CONCAT("%%(color:gray)CLH Start:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)CLH Start:%% ", STR(?BewertungsjahrCLH))) AS ?Jahr)
+		}
+		
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactEK4 .
+			?FactEK4 lns:hasTerminologyObject/rdfs:label "E+K_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactEK4 lns:hasValue ?Zuständigkeit .
+		}
+	}
+
+	FILTER REGEX(STR(?Zuständigkeit), "Bewertungsteam ED")
+	#FILTER (!REGEX(STR(?Status), "Abgeschlossen") && !REGEX(STR(?Status), "Depriorisiert"))
+}
+ORDER BY LCASE(?Name)

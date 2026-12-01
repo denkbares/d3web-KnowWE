@@ -303,14 +303,28 @@ Standard-Pipeline ist identisch. Die Laufzeiten wurden nicht neu gemessen (das s
 | Abfrageform | RDF4J, auch optimiert | GraphDB |
 |---|---|---|
 | FILTER, `bound()`, (NOT) EXISTS in einer Gruppe mit äußerer Variable | sieht sie nicht (RDF4J beschränkt die Bindungen eines FILTER auf seine Gruppe) | sieht sie |
-| BIND im UNION-Zweig mit äußerer Variable | ungebunden | gebunden |
-| BIND mit äußerer Variable in einer Gruppe mit weiteren Mustern und FILTER | je nach Datenmenge gebunden oder nicht | gebunden |
+| BIND mit äußerer Variable, die ein einfaches Muster außerhalb bindet (BIND am Ende seiner Gruppe oder seines UNION-Zweigs) | ungebunden | gebunden |
+| dasselbe, BIND in einer Gruppe mit weiteren Mustern und FILTER | je nach Datenmenge gebunden oder nicht | gebunden |
 | BIND vor einem OPTIONAL, das seine Eingabe bindet | ungebunden | uneinheitlich (fällt auf das RDF4J-Modell zurück, Werte in falschen Zeilen) |
 | MINUS mit äußerer Variable | zieht alle Treffer ab | zieht nur die Treffer zum äußeren Wert ab |
 | Unterabfrage mit LIMIT in einem UNION-Zweig | LIMIT gilt global | LIMIT gilt je äußerer Zeile |
 
-Die dritte Zeile ist die einzige Form, in der das Profil im Test noch von der Datenmenge abhängt. Die vorhandenen
-Abfragen nutzen keine dieser Formen (wertgenauer Vergleich in Nachtrag 4).
+Die dritte Zeile ist die einzige Form, in der das Profil im Test noch von der Datenmenge abhängt.
+
+**Die Übersichten nutzen BINDs mit äußerer Variable, und zwar zuverlässig.** In der Prozessübersicht und den
+Gantt-Übersichten lesen je fünf BINDs `?ProcessLabel` (`BIND(CONCAT("[RMOA|", STR(?ProcessLabel), "]") AS ?Prozess)`),
+das nur die Prozess-UNION am Anfang bindet, außerhalb ihrer Gruppe (80 Stellen in 16 Abfragen). Das fällt nicht
+unter die Tabelle: RDF4J wertet Join-Argumente mit BIND zuerst aus, in der Reihenfolge der Abfrage, und gibt jedem
+die Bindungen der vorigen mit. Die Prozess-UNION steht durch das BIND direkt hinter ihr (`BIND(?EC_tmp AS ?EC)` bzw.
+`BIND(?Process AS ?ProcessFirst)`) selbst vorn. Gegenprobe ohne dieses BIND (skaliertes Wiki, 224 Zeilen):
+
+| Prozessübersicht | RDF4J ohne Profil | Profil, Stand `4861166` | Profil mit Nachtrag 6 |
+|---|---|---|---|
+| wie im Wiki | `?Prozess` gefüllt | gefüllt, 0,6–0,8 s | gefüllt, 0,16–0,25 s |
+| ohne das BIND hinter der Prozess-UNION | `?Prozess` in allen Zeilen leer | gefüllt, 5,9 s | gefüllt, 0,30–0,37 s |
+
+Die Aussage aus Nachtrag 5 in der Fassung von `2ac799df0`, die vorhandenen Abfragen nutzten keine dieser Formen,
+war falsch; sie war aus den gleichen Ergebnissen geschlossen statt an den Abfragen geprüft.
 
 **RDF4J ohne Profil ist an mehr Stellen datenabhängig.** Ein OPTIONAL in einer Gruppe, das eine auch außen gebundene
 Variable bindet, verliert im Hash-Join die Zeilen ohne Treffer, je nach Join-Reihenfolge; das Profil liefert stabil
@@ -318,16 +332,68 @@ das SPARQL-Ergebnis. MINUS mit Mustern dahinter ist ohne Profil ebenfalls datena
 Gruppe mit Scope nur, wenn sie im Join zuerst oder zuletzt steht, und der Scope einer Gruppe, die ein reiner Join ist
 oder deren FILTER verschoben wird, geht verloren.
 
-**Potenzial für die Übersichten (nicht umgesetzt).** Im Plan der Prozessübersicht
-(`graphdb-plans/32-Prozess_bersicht.rdf4j-optimized-plan.txt.gz`) entfallen rund 1,0 von 1,6 s (mit Zeitmessung) auf
-den Stoff-Block: Er beginnt je Prozess bei allen 1.963 Stoffen (347.900 Zeilen) statt bei `?Process
-lns:hasFirstEC_Number ?EC_tmp`. Grund: Der Join-Planer von RDF4J plant Join-Argumente mit BIND und Unterabfragen
-mit den Bindungen vom Eingang des Joins (`QueryJoinOptimizer.optimizePriorityJoin`), als würden sie für sich
-ausgewertet. Ohne Scope bekommen sie zur Laufzeit aber die Bindungen der Argumente vor ihnen, hier `?Process`. Ein
-zweiter Planungslauf, der das Innere solcher Argumente mit diesen Bindungen neu ordnet, würde die Reihenfolge nur
-innerhalb von Joins ändern, also keine Ergebnisse. Erwartung: Übersichten etwa im Bereich von GraphDB; zu messen.
-Kleiner: `PathAwareEvaluationStatistics` greift nur, wenn der Pfad direkt Join-Argument ist, nicht in einem
-UNION-Zweig oder OPTIONAL.
+**Potenzial für die Übersichten:** umgesetzt als Prototyp, siehe Nachtrag 6. Kleiner und offen:
+`PathAwareEvaluationStatistics` greift nur, wenn der Pfad direkt Join-Argument ist, nicht in einem UNION-Zweig oder
+OPTIONAL.
+
+## Nachtrag 01.12. (6): Planung mit den Bindungen der BIND-Gruppen (Prototyp)
+
+Im Plan der Prozessübersicht entfielen rund 1,0 von 1,6 s (mit Zeitmessung) auf den Stoff-Block: Er begann je
+Prozess bei allen 1.963 Stoffen (347.900 Zeilen) statt bei `?Process lns:hasFirstEC_Number ?EC_tmp`. Zwei Ursachen,
+beide im Join-Planer von RDF4J 4.3, und je ein Baustein im Profil `*_RDF4J_OPTIMIZED` (denkbares-SemanticCore,
+`optimizer/`):
+
+- **`BoundJoinReplanner`:** RDF4J stellt Join-Argumente mit BIND und Unterabfragen an den Anfang und plant ihr
+  Inneres sowie die Reihenfolge der übrigen Argumente mit den Bindungen vom Eingang des Joins
+  (`QueryJoinOptimizer.optimizePriorityJoin`), als bänden die vorderen Argumente nichts. Zur Laufzeit bekommt jedes
+  Argument aber die Bindungen aller Argumente vor ihm. Der Baustein läuft direkt nach dem `QueryJoinOptimizer`, geht
+  den Plan mit den tatsächlich gebundenen Variablen durch und lässt RDF4J die Teile hinter solchen Argumenten neu
+  planen. Dazu hängt er den Teil als rechte Seite eines OPTIONAL ein, dessen linke Seite genau diese Variablen
+  bindet; das ist die Stelle, an der der `QueryJoinOptimizer` gebundene Variablen übernimmt.
+- **`InnerBindRelocator`:** RDF4J wertet alles, was vor einem BIND steht, immer zuerst aus. In der Stoff-Gruppe steht
+  `BIND(CONCAT(...) AS ?Name)` zwischen den Stoff-Mustern und den EC-Mustern, also kamen immer erst alle Stoffe. Der
+  Baustein setzt ein BIND zwischen den Mustern seiner Gruppe an deren Ende, wenn nichts dahinter seine Variable
+  nutzt. Es bleibt stehen, wenn ein anderer Teil der Gruppe ein BIND enthält oder eine Unterabfrage ist (sonst
+  änderte sich, was RDF4J zuerst auswertet), wenn eine Eingabe erst dahinter sicher gebunden wird, und es verlässt
+  seine Gruppe nicht. Die leeren BIND-Knoten des `UnboundBindRelocator` bleiben als Grenze stehen.
+
+Beide ändern nur die Reihenfolge innerhalb von Joins. Gemessen im Harness `rdf4j-vs-graphdb-material/bench-harness/`
+auf dem neu exportierten skalierten Wiki (265.339 Statements; alle 89 `%%Sparql`-Abfragen plus die sechs Übersichten
+in der Prod-Form; je 2 Aufwärmläufe, Median aus 5):
+
+| Abfrage | Stand `4861166` | nur `BoundJoinReplanner` | beide Bausteine | GraphDB (Wiki-Benchmark) |
+|---|---|---|---|---|
+| Prozessübersicht (Fixture-Form) | 735 ms | 814 ms | 172–220 ms | 190 ms |
+| Prozessübersicht (Prod-Form) | 755 ms | 763 ms | 175 ms | – |
+| Gantt-Übersichten, 5 Seiten (Fixture-Form) | 604–679 ms | 643–844 ms | 134–228 ms | 150–260 ms |
+| Gantt-Übersichten, 5 Seiten (Prod-Form) | 679–712 ms | 649–743 ms | 137–150 ms | – |
+| Suche, alte UNION-Form | 4.995 ms | 6 ms | 5–7 ms | 20 ms |
+| Stoffgruppen | 84 ms | 92 ms | 87–89 ms | 40 ms |
+| alle 95 Abfragen | 15,6 s | 10,9 s | 2,7–2,9 s | (1,5 s für 84) |
+
+- **Ergebnisse:** Für alle 94 auswertbaren Abfragen wertgleich zum Stand vorher (Hash der sortierten Zeilen). Im
+  `review-difftest` ist die Spalte des Profils in allen 44 Läufen unverändert.
+- **Planungsaufwand:** Summe über die 95 Abfragen 219 → 271 ms, bei den großen Übersichten +2,5 ms je Abfrage.
+- **Tests:** `JoinPlanningOptimizersTest` (8 Tests auf der Algebra, der Planer mit festen Kardinalitäten),
+  `ScopeOptimizedConfigTest` um das Muster der Übersichten ergänzt; 32 Tests des Moduls grün.
+- **Suche nach solchen BINDs:** Ein kleines Programm hat alle 95 Abfragen nach BINDs durchsucht, die eine Variable
+  lesen, die vor ihnen in ihrer Gruppe nicht gebunden ist: 10 werden später in der Gruppe gebunden (`?EC_tmp`, Fall
+  des `UnboundBindRelocator`), 80 nur außerhalb (`?ProcessLabel`, siehe Nachtrag 5), 12 nirgends.
+- **Nicht gemessen:** im laufenden Wiki mit `%%SparqlBenchmark`, GraphDB im selben Harness, `KnowSECHeadlessTest`.
+- **Korrektheit, Maßstab GraphDB:** Kein Ergebnis wird verlässlich schlechter. Ob ein BIND eine äußere Variable
+  sieht, hängt davon ab, was vor ihm ausgewertet wird. Die Reihenfolge der Argumente mit BIND (Reihenfolge der
+  Abfrage) bleibt unverändert, also auch alles, was sich darauf stützt, etwa `?Prozess` in den Übersichten. Der
+  `InnerBindRelocator` lässt ein BIND stehen, sobald ein anderer Teil der Gruppe in beliebiger Tiefe ein BIND oder
+  eine Unterabfrage enthält; wo er verschiebt, sehen spätere BINDs höchstens mehr Variablen als vorher. Anders
+  ausfallen kann nur, was schon bisher von der Join-Reihenfolge abhing (Nachtrag 5, dritte Zeile der Tabelle), und
+  zwar in beide Richtungen.
+- **Laufzeit:** Wo eine BIND-Grenze zufällig geholfen hat, kann ein Plan schlechter werden; unter den 95 Abfragen
+  kam das nicht vor. Umgekehrt sind die Übersichten nicht mehr auf das BIND hinter der Prozess-UNION angewiesen
+  (ohne es 0,3–0,4 s statt 5,9 s, siehe Nachtrag 5).
+- **Nachfahren:** `bench-harness/export-ontology.sh <dir>` skaliert das Test-Wiki, startet es mit eigener War-Kopie,
+  lädt die Ontologie und stoppt es; `run-bench.sh <dir> <label> [vergleich]` misst den Stand des Checkouts.
+  `summary-*.tsv` sind die Rohdaten der Tabelle. Zwei Exporte desselben Wikis unterscheiden sich um ein Dutzend
+  Statements, deshalb immer auf demselben Export vergleichen.
 
 ## Nebenbefunde
 

@@ -1,0 +1,817 @@
+PREFIX lns: <http://localhost:8095/KnowWE/Wiki.jsp?page=>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos
+WHERE {
+		
+	{
+		?Process rdf:type lns:RMOA.
+		?Process rdfs:label ?ProcessLabel .
+	} UNION {
+		?Process rdf:type lns:SVHC.
+		?Process rdfs:label ?ProcessLabel .
+	} UNION {
+		?Process rdf:type lns:SEV .
+		?Process rdfs:label ?ProcessLabel .
+	} UNION {
+		?Process rdf:type lns:Beschraenkung.
+		?Process rdfs:label ?ProcessLabel .
+	} UNION { 
+		?Process rdf:type lns:CLH.
+		?Process rdfs:label ?ProcessLabel .
+	} UNION {
+		?Process rdf:type lns:Stoffgruppe.
+		?Process rdfs:label ?ProcessLabel .
+	}
+
+	#{ ?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp } UNION { ?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp }
+	#{ ?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp } UNION { ?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp }
+	FILTER (!REGEX(STR(?EC_tmp), "123-45-6"))
+	
+	BIND(?EC_tmp AS ?EC)
+		
+	?Process lns:hasSession ?Session .
+
+
+	{ 
+		?Substance rdf:type lns:Substance .
+		?Substance rdfs:label ?SubstanceLabel .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstSubstance+Name> ?Name_tmp2 .
+		BIND (CONCAT("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name)
+		?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstEC+Number> ?EC_tmp .
+		BIND ("S" AS ?Typ)
+	} UNION {
+		?Substance rdf:type lns:Stoffgruppe .
+		?Substance rdfs:label ?SubstanceLabel .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Name> ?Name_tmp2 .
+		BIND (CONCAT("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name)
+		?Process <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp .
+		?Substance <http://localhost:8095/KnowWE/Wiki.jsp?page=hasFirstGroup+Number> ?EC_tmp .
+		BIND ("SG" AS ?Typ)
+	}
+
+	{
+		### RMOA ###
+
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_RMOA> .
+		?Process lns:hasMemosLink ?Memos .
+		
+		BIND(CONCAT("[RMOA|", STR(?ProcessLabel), "]") AS ?Prozess)
+
+		?Session lns:hasFact ?FactRMOA1 .
+		?FactRMOA1 lns:hasTerminologyObject/rdfs:label "RMOA_Jahr" .
+		?FactRMOA1 lns:hasFormattedValue ?BewertungsjahrRMOA .
+		BIND (IF(REGEX(STR(?BewertungsjahrRMOA), "UNKNOWN"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrRMOA))) AS ?Jahr)
+		
+		OPTIONAL {
+            SELECT ?Process ?Anmerkung_Status_Content_tmp (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+                SELECT ?Process ?Anmerkung_Status_Content_tmp ?Anmerkungen_tmp WHERE{
+	              ?Process lns:hasMemo ?Memo .
+	              ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+	              ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+	              BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+	              ?Memo lns:hasSaveDate ?MemoSaveDate .
+	              BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+				  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+				  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+	              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+	              BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+                }
+                ORDER BY DESC(?MemoSaveDate)
+            }
+            GROUP BY ?Process ?Anmerkung_Status_Content_tmp
+        }
+	    BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+	    #BIND(IF(BOUND(?Memo_tmp), STR(?Memo_tmp), CONCAT("%%(color:grey)<i>Kein Memo vorhanden</i>%%")) AS ?Memo)
+	    #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+	    BIND(?Memo_tmp AS ?Memo)
+	     
+	    BIND(STRLEN(?Anmerkung_Status_Content_tmp) AS ?Memo_string_komplett)
+	    BIND(STRLEN(?Memo) AS ?Memo_string)
+				
+#		{	
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=RMOA_Geplant> .
+#			BIND ( "Geplant" AS ?Status ) .
+#		} UNION	{
+#			?Process lns:hasEstablished/rdfs:label "RMOA_Läuft" .
+#			BIND ( "Läuft" AS ?Status ) .
+#		} UNION {	?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=RMOA_Abgeschlossen> .
+#			BIND ( "Abgeschlossen" AS ?Status ) .
+#		} UNION {	?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=RMOA_Depriorisiert> .
+#			BIND ( "Depriorisiert" AS ?Status ) .
+#		}
+
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactRMOA_Status .
+		?FactRMOA_Status lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" .
+		?FactRMOA_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactRMOA3 .
+#			?FactRMOA3 lns:hasTerminologyObject/rdfs:label "RMOA_Zeitstrahl_Aktueller Stand" .
+#			?FactRMOA3 lns:hasValue ?Aktueller_Stand .
+#		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactRMOA4 .
+			?FactRMOA4 lns:hasTerminologyObject/rdfs:label "RMOA_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactRMOA4 lns:hasValue ?Zuständigkeit .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactRMOABesorgnis .
+			?FactRMOABesorgnis lns:hasTerminologyObject/rdfs:label "RMOA_Besorgnis" .
+			?FactRMOABesorgnis lns:hasValue ?Besorgnis .
+		}
+		
+	} UNION {
+	
+		### SEV ###
+	
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_SEV> .
+		?Process lns:hasMemosLink ?Memos .
+			
+		?Session lns:hasFact ?FactBesorgnis .
+		?FactBesorgnis lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus_Besorgnis" .
+		?FactBesorgnis lns:hasValue ?BesorgnisSEV .
+		BIND(?BesorgnisSEV AS ?Besorgnis)
+		
+		#BIND(CONCAT("SEV") AS ?Prozess)
+		BIND(CONCAT("[SEV|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactSEV1 .
+		?FactSEV1 lns:hasTerminologyObject/rdfs:label "SEV_Jahr" .
+		?FactSEV1 lns:hasFormattedValue ?BewertungsjahrSEV .
+		BIND (IF(REGEX(STR(?BewertungsjahrSEV), "UNKNOWN"), CONCAT("%%(color:gray)SEV Start:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)SEV Start:%% ", STR(?BewertungsjahrSEV))) AS ?Jahr)
+		
+		OPTIONAL {
+            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+                SELECT ?Process ?Anmerkungen_tmp WHERE{
+                      ?Process lns:hasMemo ?Memo .
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+					  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+					  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+		              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+                }
+                ORDER BY DESC(?MemoSaveDate)
+            }
+            GROUP BY ?Process
+        }
+	    BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+	    #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+		BIND(?Memo_tmp AS ?Memo)
+		     
+      	BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+				
+#		{
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SEV_Geplant> .
+#			BIND ( "Geplant" AS ?Status ) .
+#		} UNION	{
+#			?Process lns:hasEstablished/rdfs:label "SEV_Läuft" .
+#			BIND ( "Läuft" AS ?Status ) .
+#		} UNION	{
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SEV_Abgeschlossen> .
+#			BIND ( "Abgeschlossen" AS ?Status ) .
+#		} UNION {	
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SEV_Depriorisiert> .
+#			BIND ( "Depriorisiert" AS ?Status ) .
+#		}
+
+{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSEV_Status .
+		?FactSEV_Status lns:hasTerminologyObject/rdfs:label "SEV_Aktueller Verfahrensstatus" .
+		?FactSEV_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactSEV3 .
+#			?FactSEV3 lns:hasTerminologyObject/rdfs:label "SEV_Zeitstrahl_Aktueller Stand" .
+#			?FactSEV3 lns:hasValue ?Aktueller_Stand_tmp .
+#		}
+#		
+#		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactSEV7 .
+#			?FactSEV7 lns:hasTerminologyObject/rdfs:label "SEV_Zeitstrahl_Aktueller Stand_Nächster Schritt" .
+#			?FactSEV7 lns:hasValue ?Nächster_Schritt_tmp .
+#		}
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactSEV8 .
+#			?FactSEV8 lns:hasTerminologyObject/rdfs:label "SEV_Schlußfolgerungen_Ergebnis" .
+#			?FactSEV8 lns:hasValue ?Status_Abgeschlossen_tmp .
+#		}
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactSEV9 .
+#			?FactSEV9 lns:hasTerminologyObject/rdfs:label "SEV_Final_Abgeschlossen" .
+#			?FactSEV9 lns:hasValue ?Status_Final_Abgeschlossen .
+#		}
+#			
+#		BIND (IF (STR(?Status) = "Abgeschlossen" && STR(?Status_Abgeschlossen_tmp) = "Keine", CONCAT(STR(?Aktueller_Stand_tmp)), IF (STR(?Status) = "Abgeschlossen", CONCAT(STR(?Aktueller_Stand_tmp), "\n\n", "Vorgeschlagene Folgemaßnahme(n): ", STR(?Status_Abgeschlossen_tmp)), CONCAT(STR(?Aktueller_Stand_tmp), "\n", "%%(color:gray)Nächster (möglicher) Schritt: ", STR(?Nächster_Schritt_tmp), "%%"))) AS ?Aktueller_Stand)
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSEV4 .
+			?FactSEV4 lns:hasTerminologyObject/rdfs:label "SEV_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactSEV4 lns:hasValue ?Zuständigkeit .
+		}
+		
+	} UNION {
+	
+		### SVHC ###
+		
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_SVHC> .
+		?Process lns:hasMemosLink ?Memos .
+		
+		#BIND("SVHC" AS ?Prozess)
+		BIND(CONCAT("[SVHC|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactSVHC1 .
+		?FactSVHC1 lns:hasTerminologyObject/rdfs:label "SVHC_Jahr" .
+		?FactSVHC1 lns:hasFormattedValue ?BewertungsjahrSVHC .
+		
+		OPTIONAL{
+			?Session lns:hasFact ?FactSVHCTermin .
+			?FactSVHCTermin lns:hasTerminologyObject/rdfs:label "SVHC_Termin" .
+			?FactSVHCTermin lns:hasValue ?SVHCJahrTermin .
+		}
+		
+		BIND (IF(REGEX(STR(?BewertungsjahrSVHC), "UNKNOWN"), CONCAT("%%(color:gray)Einreichung bei ECHA: %%", "%%(color:gray)<i>unbekannt</i>%%"), IF(REGEX(STR(?SVHCJahrTermin), "Feb") || REGEX(STR(?SVHCJahrTermin), "Aug"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrSVHC), " (", STR(?SVHCJahrTermin), ")"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrSVHC)))) AS ?Jahr ) .
+		
+		OPTIONAL {
+            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+                SELECT ?Process ?Anmerkungen_tmp WHERE{
+                      ?Process lns:hasMemo ?Memo .
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+					  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+					  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+		              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+                }
+                ORDER BY DESC(?MemoSaveDate)
+            }
+            GROUP BY ?Process
+	    }
+        BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+        #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+	    BIND(?Memo_tmp AS ?Memo)
+        
+        BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+		
+#		{	
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SVHC_Geplant> .
+#			BIND ( "Geplant" AS ?Status ) .
+#		} UNION	{	
+#		    ?Process lns:hasEstablished/rdfs:label "SVHC_Läuft" .
+#			BIND ( "Läuft" AS ?Status ) .
+#		} UNION	{
+#		    ?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SVHC_Abgeschlossen> .
+#			BIND ( "Abgeschlossen" AS ?Status ) .
+#		} UNION {	
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=SVHC_Depriorisiert> .
+#			BIND ( "Depriorisiert" AS ?Status ) .
+#		}
+		
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactSVHC_Status .
+		?FactSVHC_Status lns:hasTerminologyObject/rdfs:label "SVHC_Aktueller Verfahrensstatus" .
+		?FactSVHC_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactSVHC3 .
+#			?FactSVHC3 lns:hasTerminologyObject/rdfs:label "SVHC_Zeitstrahl_Aktueller Stand" .
+#			?FactSVHC3 lns:hasValue ?Aktueller_Stand .
+#		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSVHC4 .
+			?FactSVHC4 lns:hasTerminologyObject/rdfs:label "SVHC_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactSVHC4 lns:hasValue ?Zuständigkeit .
+		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactSVHCBesorgnis .
+			?FactSVHCBesorgnis lns:hasTerminologyObject/rdfs:label "SVHC_Besorgnis" .
+			?FactSVHCBesorgnis lns:hasValue ?Besorgnis .
+		}
+		
+	} UNION {
+	
+		### Beschränkung ###
+	
+		?Process lns:hasEstablished/rdfs:label "Prozess_Beschränkung" .
+		?Process lns:hasMemosLink ?Memos .
+		
+		#BIND("Beschränkung" AS ?Prozess)
+		BIND(CONCAT("[Beschränkung|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		?Session lns:hasFact ?FactBeschränkung1 .
+		?FactBeschränkung1 lns:hasTerminologyObject/rdfs:label "Beschränkung_Jahr" .
+		?FactBeschränkung1 lns:hasFormattedValue ?BewertungsjahrBeschränkung .
+		BIND (IF(REGEX(STR(?BewertungsjahrBeschränkung), "UNKNOWN"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrBeschränkung))) AS ?Jahr)
+		
+		OPTIONAL {
+            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+                SELECT ?Process ?Anmerkungen_tmp WHERE{
+                      ?Process lns:hasMemo ?Memo .
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+					  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+					  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+		              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+                }
+                ORDER BY DESC(?MemoSaveDate)
+            }
+            GROUP BY ?Process
+        }
+		BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+		#BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+	    BIND(?Memo_tmp AS ?Memo)
+	    
+        BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+				
+#		{	
+#			?Process lns:hasEstablished/rdfs:label "Beschränkung_Geplant" .
+#			BIND ( "Geplant" AS ?Status ) .
+#		}
+#		UNION
+#		{	?Process lns:hasEstablished/rdfs:label "Beschränkung_Läuft" .
+#			BIND ( "Läuft" AS ?Status ) .
+#		}
+#		UNION
+#		{	?Process lns:hasEstablished/rdfs:label "Beschränkung_Abgeschlossen" .
+#			BIND ( "Abgeschlossen" AS ?Status ) .
+#		} UNION {	
+#			?Process lns:hasEstablished/rdfs:label "Beschränkung_Depriorisiert" .
+#			BIND ( "Depriorisiert" AS ?Status ) .
+#		}
+
+{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactBeschränkung_Status .
+		?FactBeschränkung_Status lns:hasTerminologyObject/rdfs:label "Beschränkung_Aktueller Verfahrensstatus" .
+		?FactBeschränkung_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactBeschränkung3 .
+#			?FactBeschränkung3 lns:hasTerminologyObject/rdfs:label "Beschränkung_Zeitstrahl_Aktueller Stand" .
+#			?FactBeschränkung3 lns:hasValue ?Aktueller_Stand .
+#		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactBeschränkung4 .
+			?FactBeschränkung4 lns:hasTerminologyObject/rdfs:label "Beschränkung_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactBeschränkung4 lns:hasValue ?Zuständigkeit .
+		}
+
+	} UNION {
+	
+		### EK ###
+	
+		?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=Prozess_EK> .
+		?Process lns:hasMemosLink ?Memos .
+		
+		#BIND("CLH" AS ?Prozess)
+		BIND(CONCAT("[CLH|", STR(?ProcessLabel), "]") AS ?Prozess)
+		
+		OPTIONAL{
+		?Session lns:hasFact ?FactEK1 .
+		?FactEK1 lns:hasTerminologyObject/rdfs:label "E+K_Jahr" .
+		?FactEK1 lns:hasFormattedValue ?BewertungsjahrCLH .
+		BIND (IF(REGEX(STR(?BewertungsjahrCLH), "UNKNOWN"), CONCAT("%%(color:gray)CLH Start:%% <i>%%(color:gray)unbekannt%%</i>"), CONCAT("%%(color:gray)CLH Start:%% ", STR(?BewertungsjahrCLH))) AS ?Jahr)
+		}
+		
+		OPTIONAL {
+            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+                SELECT ?Process ?Anmerkungen_tmp WHERE{
+                      ?Process lns:hasMemo ?Memo .
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+					  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+					  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+		              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+                }
+                ORDER BY DESC(?MemoSaveDate)
+            }
+            GROUP BY ?Process
+          }
+	    BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+	    #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+	    BIND(?Memo_tmp AS ?Memo)
+	     
+	     BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+		
+#		{	?Process lns:hasEstablished/rdfs:label "EK_Geplant" .
+#			BIND ( "Geplant" AS ?Status ) .
+#		} UNION	{
+#			?Process lns:hasEstablished/rdfs:label "EK_Läuft" .
+#			BIND ( "Läuft" AS ?Status ) .
+#		} UNION	{
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=EK_Abgeschlossen> .
+#			BIND ( "Abgeschlossen" AS ?Status ) .
+#		} UNION {	
+#			?Process lns:hasEstablished <http://localhost:8095/KnowWE/Wiki.jsp?page=EK_Depriorisiert> .
+#			BIND ( "Depriorisiert" AS ?Status ) .
+#		}
+
+{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Läuft" .
+		BIND ( "Läuft" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Geplant" .
+		BIND ( "Geplant" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Abgeschlossen" .
+		BIND ( "Abgeschlossen" AS ?Status ) .
+		}
+		UNION
+		{
+		?Session lns:hasFact ?FactCLH_Status .
+		?FactCLH_Status lns:hasTerminologyObject/rdfs:label "E+K_Aktueller Verfahrensstatus" .
+		?FactCLH_Status lns:hasValue "Depriorisiert" .
+		BIND ( "Depriorisiert" AS ?Status ) .
+		}
+		
+#		OPTIONAL {
+#			?Session lns:hasFact ?FactEK3 .
+#			?FactEK3 lns:hasTerminologyObject/rdfs:label "E+K_Zeitstrahl_Aktueller Stand" .
+#			?FactEK3 lns:hasValue ?Aktueller_Stand .
+#		}
+		
+		OPTIONAL {
+			?Session lns:hasFact ?FactEK4 .
+			?FactEK4 lns:hasTerminologyObject/rdfs:label "E+K_Welche Teams sind für die Bearbeitung des Dossiers zuständig" .
+			?FactEK4 lns:hasValue ?Zuständigkeit .
+		}
+	}
+	
+#	UNION {
+#	
+#		### Screening ED ###
+#	
+#		?Process lns:hasEstablished/rdfs:label "Stoffauswahl_Screening_Prozess" .
+#		#BIND("Screening" AS ?Prozess)
+#		BIND(CONCAT("[Screening|", STR(?ProcessLabel), "]") AS ?Prozess)
+#		
+#		BIND("ED" AS ?Besorgnis)
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningEDGeplantesEnde .
+#			?FactScreeningEDGeplantesEnde lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Further_Assessment_Jahr" .
+#			?FactScreeningEDGeplantesEnde lns:hasFormattedValue ?ScreeningEDGeplantesEnde .
+#		}
+#	
+#		?Session lns:hasFact ?FactScreeningJahrED .
+#		?FactScreeningJahrED lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Jahr" .
+#		?FactScreeningJahrED lns:hasFormattedValue ?BewertungsjahrEDTmp .
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningEDFolgemaßnahmen .
+#			?FactScreeningEDFolgemaßnahmen lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Folgemaßnahmen" .
+#			?FactScreeningEDFolgemaßnahmen lns:hasValue ?ScreeningEDFolgemaßnahmen .
+#		}
+#		
+#		?Session lns:hasFact ?FactScreeningFazitED .
+#		?FactScreeningFazitED lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Fazit" .
+#		?FactScreeningFazitED lns:hasValue ?ED_Fazit .
+#		FILTER (!REGEX(STR(?ED_Fazit), "UNKNOWN"))
+#		
+#		?Session lns:hasFact ?FactScreeningWeitereBearbeitungED .
+#		?FactScreeningWeitereBearbeitungED lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Weitere_Bearbeitung" .
+#		?FactScreeningWeitereBearbeitungED lns:hasValue ?WeitereBearbeitungED .
+#		
+#		#BIND(IF ((!REGEX(STR(?ScreeningEDFolgemaßnahmen), "UNKNOWN")), CONCAT(STR(?ED_Fazit), " (", STR(?ScreeningEDFolgemaßnahmen), ")"), STR(?ED_Fazit)) AS ?Status) .
+#		BIND(IF ((!REGEX(STR(?ScreeningEDFolgemaßnahmen), "UNKNOWN")), IF(REGEX(STR(?WeitereBearbeitungED), "Nein"), CONCAT(STR(?ED_Fazit), " (", STR(?ScreeningEDFolgemaßnahmen), ")", " %%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA%%%%"), CONCAT(STR(?ED_Fazit), " (", STR(?ScreeningEDFolgemaßnahmen), ")")), IF(REGEX(STR(?WeitereBearbeitungED), "Nein"), CONCAT(STR(?ED_Fazit), " %%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA hinsichtlich ED%%%%"), STR(?ED_Fazit))) AS ?Status) .
+#		
+#		BIND (IF(REGEX(STR(?ED_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "ED") && REGEX(STR(?ScreeningEDGeplantesEnde), "UNKNOWN") && !REGEX(STR(?WeitereBearbeitungED), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "ED") && !REGEX(STR(?ScreeningEDGeplantesEnde), "UNKNOWN") && REGEX(STR(?ED_Fazit), "Further Assessment") && !REGEX(STR(?WeitereBearbeitungED), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", STR(?ScreeningEDGeplantesEnde)), IF(REGEX(STR(?WeitereBearbeitungED), "Nein") && REGEX(STR(?ED_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrEDTmp)), (0/0)))) AS ?Jahr_GeplantesEnde ) .
+#		BIND (IF(!REGEX(STR(?ED_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "ED") && REGEX(STR(?BewertungsjahrEDTmp), "UNKNOWN"), CONCAT("%%(color:gray)Screening Start:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "ED") && !REGEX(STR(?BewertungsjahrEDTmp), "UNKNOWN") && !REGEX(STR(?ED_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrEDTmp)), 0/0)) AS ?Jahr_ScreeningStart ) .
+#		BIND(COALESCE(?Jahr_GeplantesEnde, ?Jahr_ScreeningStart) AS ?Jahr)
+#		
+#		BIND(IF(REGEX(STR(?WeitereBearbeitungED), "Nein"), CONCAT("Screening abgeschlossen, Keine weitere Bearbeitung durch UBA"), IF(REGEX(STR(?ED_Fazit), "Folgemaßnahmen") && !REGEX(STR(?ScreeningEDFolgemaßnahmen), "CCH"), CONCAT("Screening abgeschlossen"), CONCAT("Screening offen"))) AS ?Aktueller_Stand)
+#		
+#		?Session lns:hasFact ?FactScreeningZuständigkeitED .
+#		?FactScreeningZuständigkeitED lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_ED_Team" .
+#		?FactScreeningZuständigkeitED lns:hasValue ?Zuständigkeit .
+#		FILTER (!REGEX(STR(?Zuständigkeit), "UNKNOWN")) .
+#		
+#		OPTIONAL {
+#			{
+#	            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+#	                SELECT ?Process ?Anmerkungen_tmp WHERE{
+#	                      ?Process lns:hasMemo ?Memo .
+#	                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+#	                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+#                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+#	                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+#	                      ?Memo lns:hasTag "ed" .
+#	                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+#						  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+#						  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+#			              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+#	                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+#	                }
+#	                ORDER BY DESC(?MemoSaveDate)
+#	            }
+#	            GROUP BY ?Process
+#            }
+#	     	BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+#	     	#BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+#	     	BIND(?Memo_tmp AS ?Memo)
+#	     
+#	        BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+#		}
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningStoffgruppe .
+#			?FactScreeningStoffgruppe lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_Einzelstoff_Stoffgruppe" .
+#			?FactScreeningStoffgruppe lns:hasValue ?Screening_Stoffgruppe .
+#		}
+#		BIND(IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_ED_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt"), IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && !REGEX(STR(?Anmerkungen_ED_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt", "\n", STR(?Anmerkungen_ED_tmp)), IF(!REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_ED_tmp), "UNKNOWN"), CONCAT("%%(color:gray)<i>Keine Anmerkungen</i>%%"), STR(?Anmerkungen_ED_tmp)))) AS ?Anmerkungen)
+#		
+#	} UNION {
+#	
+#		### Screening PBT ###
+#	
+#		?Process lns:hasEstablished/rdfs:label "Stoffauswahl_Screening_Prozess" .
+#		#BIND("Screening" AS ?Prozess)
+#		BIND(CONCAT("[Screening|", STR(?ProcessLabel), "]") AS ?Prozess)
+#		
+#		BIND("PBT" AS ?Besorgnis)
+#	
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningPBTGeplantesEnde .
+#			?FactScreeningPBTGeplantesEnde lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Further_Assessment_Jahr" .
+#			?FactScreeningPBTGeplantesEnde lns:hasFormattedValue ?ScreeningPBTGeplantesEnde .
+#		}
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningPBTFolgemaßnahmen .
+#			?FactScreeningPBTFolgemaßnahmen lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Folgemaßnahmen" .
+#			?FactScreeningPBTFolgemaßnahmen lns:hasValue ?ScreeningPBTFolgemaßnahmen .
+#		}
+#		
+#		?Session lns:hasFact ?FactScreeningJahrPBT .
+#		?FactScreeningJahrPBT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Jahr" .
+#		?FactScreeningJahrPBT lns:hasFormattedValue ?BewertungsjahrPBTTmp .
+#		?Session lns:hasFact ?FactScreeningFazitPBT .
+#		?FactScreeningFazitPBT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Fazit" .
+#		?FactScreeningFazitPBT lns:hasValue ?PBT_Fazit .
+#		FILTER (!REGEX(STR(?PBT_Fazit), "UNKNOWN"))
+#		
+#		?Session lns:hasFact ?FactScreeningWeitereBearbeitungPBT .
+#		?FactScreeningWeitereBearbeitungPBT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Weitere_Bearbeitung" .
+#		?FactScreeningWeitereBearbeitungPBT lns:hasValue ?WeitereBearbeitungPBT .
+#		
+#		#BIND(IF ((!REGEX(STR(?ScreeningPBTFolgemaßnahmen), "UNKNOWN")), CONCAT(STR(?PBT_Fazit), " (", STR(?ScreeningPBTFolgemaßnahmen), ")"), STR(?PBT_Fazit)) AS ?Status) .
+#		BIND(IF ((!REGEX(STR(?ScreeningPBTFolgemaßnahmen), "UNKNOWN")), IF(REGEX(STR(?WeitereBearbeitungPBT), "Nein"), CONCAT(STR(?PBT_Fazit), " (", STR(?ScreeningPBTFolgemaßnahmen), ")", " %%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA%%%%"), CONCAT(STR(?PBT_Fazit), " (", STR(?ScreeningPBTFolgemaßnahmen), ")")), IF(REGEX(STR(?WeitereBearbeitungPBT), "Nein"), CONCAT(STR(?PBT_Fazit), "%%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA hinsichtlich PBT%%%%"), STR(?PBT_Fazit))) AS ?Status) .
+#		
+#		BIND (IF(REGEX(STR(?PBT_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "PBT") && REGEX(STR(?ScreeningPBTGeplantesEnde), "UNKNOWN") && !REGEX(STR(?WeitereBearbeitungPBT), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "PBT") && !REGEX(STR(?ScreeningPBTGeplantesEnde), "UNKNOWN") && REGEX(STR(?PBT_Fazit), "Further Assessment") && !REGEX(STR(?WeitereBearbeitungPBT), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", STR(?ScreeningPBTGeplantesEnde)), IF(REGEX(STR(?WeitereBearbeitungPBT), "Nein") && REGEX(STR(?PBT_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrPBTTmp)), (0/0)))) AS ?Jahr_GeplantesEnde ) .
+#		BIND (IF(!REGEX(STR(?PBT_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "PBT") && REGEX(STR(?BewertungsjahrPBTTmp), "UNKNOWN"), CONCAT("%%(color:gray)Screening Start:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "PBT") && !REGEX(STR(?BewertungsjahrPBTTmp), "UNKNOWN") && !REGEX(STR(?PBT_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrPBTTmp)), 0/0)) AS ?Jahr_ScreeningStart ) .
+#		BIND(COALESCE(?Jahr_GeplantesEnde, ?Jahr_ScreeningStart) AS ?Jahr)
+#		
+#		BIND(IF(REGEX(STR(?WeitereBearbeitungPBT), "Nein"), CONCAT("Screening abgeschlossen, Keine weitere Bearbeitung durch UBA"), IF(REGEX(STR(?PBT_Fazit), "Folgemaßnahmen") && !REGEX(STR(?ScreeningPBTFolgemaßnahmen), "CCH"), CONCAT("Screening abgeschlossen"), CONCAT("Screening offen"))) AS ?Aktueller_Stand)
+#		
+#		?Session lns:hasFact ?FactScreeningZuständigkeitPBT .
+#		?FactScreeningZuständigkeitPBT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PBT_Team" .
+#		?FactScreeningZuständigkeitPBT lns:hasValue ?Zuständigkeit .
+#		FILTER (!REGEX(STR(?Zuständigkeit), "UNKNOWN")) .
+#		
+#		OPTIONAL {
+#			{
+#	            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+#	                SELECT ?Process ?Anmerkungen_tmp WHERE{
+#	                      ?Process lns:hasMemo ?Memo .
+#	                      ?Memo lns:hasTag "pbt" .
+#	                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+#	                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+#                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+#	                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+#	                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+#						  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+#						  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+#			              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+#	                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+#	                }
+#	                ORDER BY DESC(?MemoSaveDate)
+#	            }
+#	            GROUP BY ?Process
+#            }
+#		    BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+#		    #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+#		    BIND(?Memo_tmp AS ?Memo)
+#		     
+#		    BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+#		}
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningStoffgruppe .
+#			?FactScreeningStoffgruppe lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_Einzelstoff_Stoffgruppe" .
+#			?FactScreeningStoffgruppe lns:hasValue ?Screening_Stoffgruppe .
+#		}
+#		BIND(IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_PBT_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt"), IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && !REGEX(STR(?Anmerkungen_PBT_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt", "\n", STR(?Anmerkungen_PBT_tmp)), IF(!REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_PBT_tmp), "UNKNOWN"), CONCAT("%%(color:gray)<i>Keine Anmerkungen</i>%%"), STR(?Anmerkungen_PBT_tmp)))) AS ?Anmerkungen)
+#		
+#	} UNION {
+#	
+#		### Screening PMT ###
+#	
+#		?Process lns:hasEstablished/rdfs:label "Stoffauswahl_Screening_Prozess" .
+#		#BIND("Screening" AS ?Prozess)
+#		BIND(CONCAT("[Screening|", STR(?ProcessLabel), "]") AS ?Prozess)
+#		
+#		BIND("PMT" AS ?Besorgnis)
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningPMTGeplantesEnde .
+#			?FactScreeningPMTGeplantesEnde lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Further_Assessment_Jahr" .
+#			?FactScreeningPMTGeplantesEnde lns:hasFormattedValue ?ScreeningPMTGeplantesEnde .
+#		}
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningPMTFolgemaßnahmen .
+#			?FactScreeningPMTFolgemaßnahmen lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Folgemaßnahmen" .
+#			?FactScreeningPMTFolgemaßnahmen lns:hasValue ?ScreeningPMTFolgemaßnahmen .
+#		}
+#	
+#		?Session lns:hasFact ?FactScreeningJahrPMT .
+#		?FactScreeningJahrPMT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Jahr" .
+#		?FactScreeningJahrPMT lns:hasFormattedValue ?BewertungsjahrPMTTmp .
+#		?Session lns:hasFact ?FactScreeningFazitPMT .
+#		?FactScreeningFazitPMT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Fazit" .
+#		?FactScreeningFazitPMT lns:hasValue ?PMT_Fazit .
+#		FILTER (!REGEX(STR(?PMT_Fazit), "UNKNOWN"))
+#		
+#		?Session lns:hasFact ?FactScreeningWeitereBearbeitungPMT .
+#		?FactScreeningWeitereBearbeitungPMT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Weitere_Bearbeitung" .
+#		?FactScreeningWeitereBearbeitungPMT lns:hasValue ?WeitereBearbeitungPMT .
+#		
+#		#BIND(IF ((!REGEX(STR(?ScreeningPMTFolgemaßnahmen), "UNKNOWN")), CONCAT(STR(?PMT_Fazit), " (", STR(?ScreeningPMTFolgemaßnahmen), ")"), STR(?PMT_Fazit)) AS ?Status) .
+#		BIND(IF ((!REGEX(STR(?ScreeningPMTFolgemaßnahmen), "UNKNOWN")), IF(REGEX(STR(?WeitereBearbeitungPMT), "Nein"), CONCAT(STR(?PMT_Fazit), " (", STR(?ScreeningPMTFolgemaßnahmen), ")", " %%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA%%%%"), CONCAT(STR(?PMT_Fazit), " (", STR(?ScreeningPMTFolgemaßnahmen), ")")), IF(REGEX(STR(?WeitereBearbeitungPMT), "Nein"), CONCAT(STR(?PMT_Fazit), " %%(font-size:85%)%%(color:gray) Keine weitere Bearbeitung durch UBA hinsichtlich PMT%%%%"), STR(?PMT_Fazit))) AS ?Status) .
+#		
+#		BIND (IF(REGEX(STR(?PMT_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "PMT") && REGEX(STR(?ScreeningPMTGeplantesEnde), "UNKNOWN") && !REGEX(STR(?WeitereBearbeitungPMT), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "PMT") && !REGEX(STR(?ScreeningPMTGeplantesEnde), "UNKNOWN") && REGEX(STR(?PMT_Fazit), "Further Assessment") && !REGEX(STR(?WeitereBearbeitungPMT), "Nein"), CONCAT("%%(color:gray)Geplantes Screening Ende:%% ", STR(?ScreeningPMTGeplantesEnde)), IF(REGEX(STR(?WeitereBearbeitungPMT), "Nein") && REGEX(STR(?PMT_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrPMTTmp)), (0/0)))) AS ?Jahr_GeplantesEnde ) .
+#		BIND (IF(!REGEX(STR(?PMT_Fazit), "Further Assessment") && REGEX(STR(?Besorgnis), "PMT") && REGEX(STR(?BewertungsjahrPMTTmp), "UNKNOWN"), CONCAT("%%(color:gray)Screening Start:%% ", "<i>%%(color:gray)unbekannt%%</i>"), IF(REGEX(STR(?Besorgnis), "PMT") && !REGEX(STR(?BewertungsjahrPMTTmp), "UNKNOWN") && !REGEX(STR(?PMT_Fazit), "Further Assessment"), CONCAT("%%(color:gray)Screening Start:%% ", STR(?BewertungsjahrPMTTmp)), 0/0)) AS ?Jahr_ScreeningStart ) .
+#		BIND(COALESCE(?Jahr_GeplantesEnde, ?Jahr_ScreeningStart) AS ?Jahr)
+#		
+#		BIND(IF(REGEX(STR(?WeitereBearbeitungPMT), "Nein"), CONCAT("Screening abgeschlossen, Keine weitere Bearbeitung durch UBA"), IF(REGEX(STR(?PMT_Fazit), "Folgemaßnahmen") && !REGEX(STR(?ScreeningPMTFolgemaßnahmen), "CCH"), CONCAT("Screening abgeschlossen"), CONCAT("Screening offen"))) AS ?Aktueller_Stand)
+#		
+#		?Session lns:hasFact ?FactScreeningZuständigkeitPMT .
+#		?FactScreeningZuständigkeitPMT lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_PMT_Team" .
+#		?FactScreeningZuständigkeitPMT lns:hasValue ?Zuständigkeit .
+#		FILTER (!REGEX(STR(?Zuständigkeit), "UNKNOWN")) .
+#		
+#		OPTIONAL {
+#            SELECT ?Process (GROUP_CONCAT(DISTINCT ?Anmerkungen_tmp; separator = "\u200B\n\u200B") AS ?Anmerkungen_Alle) WHERE {
+#                SELECT ?Process ?Anmerkungen_tmp WHERE{
+#                      ?Process lns:hasMemo ?Memo .
+#                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp .
+#                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+#                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link .
+#                      BIND ( IF (STRLEN(?Anmerkung_Status_Content_tmp) > 200, CONCAT(SUBSTR(?Anmerkung_Status_Content_tmp, 0, 200 - 3), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content )
+#                      ?Memo lns:hasSaveDate ?MemoSaveDate .
+#                      ?Memo lns:hasTag "pmt" .
+#                      BIND (STR(MONTH(?MemoSaveDate)) AS ?MemoMonthRaw7) .
+#					  BIND (STR(DAY(?MemoSaveDate)) AS ?MemoDayRaw7) .
+#					  BIND (IF(STRLEN(?MemoDayRaw7) = 1, CONCAT("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) .
+#		              BIND (IF(STRLEN(?MemoMonthRaw7) = 1, CONCAT("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) .
+#                      BIND(CONCAT(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(YEAR(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp )
+#                }
+#                ORDER BY DESC(?MemoSaveDate)
+#            }
+#            GROUP BY ?Process
+#        }
+#	    BIND (REPLACE(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+#	    #BIND(IF(STRLEN(?Memo_tmp) = 0 || !BOUND(?Memo_tmp), CONCAT("%%(color:gray)<i>Kein Memo vorhanden</i>%%"), STR(?Memo_tmp)) AS ?Memo)
+#	    BIND(?Memo_tmp AS ?Memo)
+#
+#      	BIND(STRLEN(?Memo_tmp) AS ?Memo_string)
+#		
+#		OPTIONAL{
+#			?Session lns:hasFact ?FactScreeningStoffgruppe .
+#			?FactScreeningStoffgruppe lns:hasTerminologyObject/rdfs:label "Stoffauswahl_Screening_Einzelstoff_Stoffgruppe" .
+#			?FactScreeningStoffgruppe lns:hasValue ?Screening_Stoffgruppe .
+#		}
+#		BIND(IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_PMT_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt"), IF(REGEX(STR(?Screening_Stoffgruppe), "Ja") && !REGEX(STR(?Anmerkungen_PMT_tmp), "UNKNOWN"), CONCAT("Einzelstoff wird als Mitglied einer Stoffgruppe behandelt", "\n", STR(?Anmerkungen_PMT_tmp)), IF(!REGEX(STR(?Screening_Stoffgruppe), "Ja") && REGEX(STR(?Anmerkungen_PMT_tmp), "UNKNOWN"), CONCAT("%%(color:gray)<i>Keine Anmerkungen</i>%%"), STR(?Anmerkungen_PMT_tmp)))) AS ?Anmerkungen)
+#	}
+		
+	BIND(BOUND(?Memo_tmp) AS ?Memo_bound)
+}
+ORDER BY LCASE(?Name)
