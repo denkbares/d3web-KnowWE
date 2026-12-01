@@ -22,6 +22,7 @@ import de.knowwe.core.utils.KnowWEUtils;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.FileNotFoundException;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -136,17 +137,16 @@ public class RootTypeExportAction extends AbstractAction {
 	private void downloadsvg(UserActionContext context) throws IOException {
 		File svg = new File(path + "RootType.svg");
 		checkReadable(svg);
-		FileInputStream fis = new FileInputStream(svg);
-		OutputStream ous = context.getOutputStream();
-		byte[] readBuffer = new byte[2156];
-		int bytesIn = 0;
-		while ((bytesIn = fis.read(readBuffer)) != -1)
-		{
-			ous.write(readBuffer, 0, bytesIn);
+		copy(svg, context.getOutputStream());
+	}
+
+	/**
+	 * Copies the file to the stream and closes both, also if writing fails, e.g. because the client went away.
+	 */
+	static void copy(File file, OutputStream out) throws IOException {
+		try (OutputStream ous = out; InputStream fis = new FileInputStream(file)) {
+			fis.transferTo(ous);
 		}
-		// close the Stream
-		fis.close();
-		ous.close();
 	}
 
 	/**
