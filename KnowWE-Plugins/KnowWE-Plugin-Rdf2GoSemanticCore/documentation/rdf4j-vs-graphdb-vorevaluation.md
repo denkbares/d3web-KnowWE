@@ -395,6 +395,38 @@ in der Prod-Form; je 2 Aufwärmläufe, Median aus 5):
   `summary-*.tsv` sind die Rohdaten der Tabelle. Zwei Exporte desselben Wikis unterscheiden sich um ein Dutzend
   Statements, deshalb immer auf demselben Export vergleichen.
 
+## Nachtrag 01.12. (7): CBX-Wikis, indizierter MINUS, fehlende Typen
+
+Die Profile `*_RDF4J_OPTIMIZED` am Taurok-Wiki und an einem synthetischen CBX-Wiki (4 Varianten, 751.600 Statements)
+gemessen, mit `RulesetDumpTest` (KnowWE-SSP, KnowWE-Plugin-CBX; Rulesets per
+`-Dknowwe.ontology.ruleset.override`, siehe `KnowWE-Plugin-CBX/documentation/ruleset-vergleich.md`). Die
+Seite „TSM Checks“ (Taurok-Wiki) bzw. „Terminology Checks“ (Dev-Wiki) hat 15 Prüfabfragen.
+
+- **Warum der Optimizer dort kaum hilft:** Die Zeit steckt in MINUS, nicht in BIND-Gruppen. RDF4J 4.3 vergleicht in
+  `SPARQLMinusIteration` jede linke Lösung mit jeder rechten. Die Abfrage `all-languages` (zwei MINUS) braucht
+  2,7 s; 2,3 s davon sind die Eigenzeit eines Difference-Knotens (13.200 × 2.700 Lösungen). GraphDB: 0,38 s.
+- **`IndexedMinusIteration`** (neu im Profil, `optimizer/`): indiziert die rechten Lösungen nach einer Variable, die
+  in allen gebunden ist, und vergleicht eine linke Lösung nur mit den rechten gleichen Werts; bindet sie keine
+  solche Variable, vergleicht sie wie bisher mit allen. Das Ergebnis ist dasselbe wie bei RDF4J
+  (`IndexedMinusIterationTest`: Zufallsvergleich gegen `SPARQLMinusIteration`, schlägt bei einer absichtlich
+  falschen Variante an). `all-languages`: 2,7 s → 0,08 s. Alle Wiki-Abfragen, Summe über die Varianten:
+
+| Wiki | GraphDB `OWL_HORST_OPTIMIZED` | `RDFS_RDF4J_OPTIMIZED` vorher | mit indiziertem MINUS |
+|---|---|---|---|
+| Taurok (2 Varianten, 17 Abfragen je Variante) | 1,6 s | 3,9 s | 0,63 s |
+| synthetisch (4 Varianten) | 4,0 s | 11–12 s | 1,7 s |
+
+  Ergebnisse aller Abfragen unverändert. Die KnowSEC-Übersichten enthalten kein MINUS, dort ändert sich nichts.
+- **Für CBX trotzdem nicht einsetzbar:** Die Ontologie definiert `ssc:type rdfs:subPropertyOf rdf:type` und
+  `ssc:subClassOf rdfs:subPropertyOf rdfs:subClassOf`. GraphDB leitet daraus `?x rdf:type ssc:Concept` ab, die
+  RDF4J-Inferenzer (`RDFS_RDF4J*`, `RDFS_PLUS_RDF4J`) nicht. Der ConceptStore (`SSMSparqlConceptStore`, Basisabfrage
+  `?concept a ssc:Concept`) findet dann 0 statt 6.771 (Taurok) bzw. 8.507 Konzepte. CI-Tests, Wissensbasen und die
+  meisten `%%Sparql`-Abfragen merken das nicht. Für CBX bleibt `RDFSPLUS_OPTIMIZED` (GraphDB) die Wahl.
+- **Commits:** 0,1–0,8 s statt 3–5 s je Variante; der Full-Compile des synthetischen Wikis wird dadurch nur von
+  14–15 s auf 11–13 s kürzer, weil danach der d3web-Compile die Dauer bestimmt.
+- **ConceptStore-Abfragen** (89 je Ontologie): unter GraphDB und RDF4J gleich schnell (0,3–0,4 s); auf von GraphDB
+  inferierten Daten in einem reinen RDF4J-Store 0,44 s ohne, 0,31 s mit den Optimizern.
+
 ## Nebenbefunde
 
 - `com.denkbares.utils.Stopwatch` misst mit `System.currentTimeMillis()`. In der VM springt die Uhr etwa alle 30 s
