@@ -90,8 +90,9 @@ public class SparqlBenchmarkMarkup extends DefaultMarkupType {
 				The measured time includes waiting for a free thread of the SPARQL thread pool, so the wiki should be
 				idle during the benchmark.</p>
 				<p>To compare triple stores, run the benchmark once per store, e.g. with the system property
-				<code>knowwe.ontology.ruleset.override</code> set to <code>RDF_SESAME</code> (RDF4J in memory) or
-				<code>RDF_FS_SESAME</code> (RDF4J native store).</p>
+				<code>knowwe.ontology.ruleset.override</code> set to <code>RDF_RDF4J</code> (RDF4J in memory),
+				<code>RDF_RDF4J_OPTIMIZED</code> (RDF4J in memory, BIND/UNION groups evaluated with the outer bindings
+				like in GraphDB) or <code>RDF_FS_RDF4J</code> (RDF4J native store).</p>
 				""");
 		MARKUP.getAnnotation(WARMUP)
 				.setDocumentation("Number of runs per query before the measured runs, not measured (default is "
