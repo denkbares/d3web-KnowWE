@@ -1,0 +1,846 @@
+PREFIX lns: <lns:>
+PREFIX rdf: <rdf:>
+PREFIX rdfs: <rdfs:>
+
+SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos
+{
+  {
+    
+    { # ----- Begin optimization group 1 -----
+      
+      VALUES (?Typ) {
+        ("S")
+      }
+      PathAlternativePattern ( from Process, to ProcessLabel) over {
+	 UNION {
+[ Process rdf:type lns:RMOA ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:SVHC ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:SEV ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:Beschraenkung ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:CLH ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:Stoffgruppe ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+}	 }  # Collection size: 293.783604
+      BIND (?Process AS ?ProcessFirst) # Should be after ?Process
+      ?Process lns:hasSession ?Session . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 293.783604
+      ?Process lns:hasFirstEC\+Number ?EC_tmp . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,057	Current complexity: 293.783604
+      ?Substance lns:hasFirstEC\+Number ?EC_tmp . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,057	Current complexity: 647.880398
+      ?Substance lns:hasFirstSubstance\+Name ?Name_tmp2 . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 647.880398
+      ?Substance rdfs:label ?SubstanceLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 647.932455
+      BIND (concat("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name) # Should be after ?Name_tmp2, ?SubstanceLabel
+      ?Substance rdf:type lns:Substance . # 	Collection size: 1,208	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 647.932455
+      
+    } # ----- End optimization group 1 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 647.932455
+    
+  }
+  UNION
+  {
+    
+    { # ----- Begin optimization group 2 -----
+      
+      VALUES (?Typ) {
+        ("SG")
+      }
+      PathAlternativePattern ( from Process, to ProcessLabel) over {
+	 UNION {
+[ Process rdf:type lns:RMOA ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:SVHC ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:SEV ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:Beschraenkung ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:CLH ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+[ Process rdf:type lns:Stoffgruppe ]
+[ Process rdfs:label ProcessLabel ]
+
+---------------
+}	 }  # Collection size: 293.783604
+      BIND (?Process AS ?ProcessFirst) # Should be after ?Process
+      ?Process lns:hasSession ?Session . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 293.783604
+      ?Process lns:hasFirstGroup\+Number ?EC_tmp . # 	Collection size: 160	Predicate collection size: 160	Unique subjects: 160	Unique objects: 96	Current complexity: 293.783604
+      ?Substance lns:hasFirstGroup\+Number ?EC_tmp . # 	Collection size: 160	Predicate collection size: 160	Unique subjects: 160	Unique objects: 96	Current complexity: 489.63934
+      ?Substance lns:hasFirstGroup\+Name ?Name_tmp2 . # 	Collection size: 96	Predicate collection size: 96	Unique subjects: 96	Unique objects: 96	Current complexity: 489.63934
+      ?Substance rdfs:label ?SubstanceLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 489.678682
+      BIND (concat("[", STR(?Name_tmp2), "|", STR(?SubstanceLabel), "]") AS ?Name) # Should be after ?Name_tmp2, ?SubstanceLabel
+      ?Substance rdf:type lns:Stoffgruppe . # 	Collection size: 96	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 489.678682
+      
+    } # ----- End optimization group 2 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 489.678682
+    
+  }
+  {
+    
+    { # ----- Begin optimization group 3 -----
+      
+      ?Process lns:hasEstablished lns:Prozess\_RMOA . # 	Collection size: 48	Predicate collection size: 4,724	Unique subjects: 1,673	Unique objects: 52	Current complexity: 48
+      ?Process lns:hasMemosLink ?Memos . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 48
+      BIND (concat("[RMOA|", STR(?ProcessLabel), "]") AS ?Prozess) # Should be after ?ProcessLabel
+      ?Session lns:hasFact ?FactRMOA1 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 299,520,000
+      ?FactRMOA1 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e543 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 299,520,000
+      ?_anon_2e9dad82d5054492a6cb789158252b3e543 rdfs:label "RMOA_Jahr" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 299,520,000
+      ?FactRMOA1 lns:hasFormattedValue ?BewertungsjahrRMOA . # 	Collection size: 2,764	Predicate collection size: 2,764	Unique subjects: 2,764	Unique objects: 90	Current complexity: 299,520,000
+      BIND (IF(REGEX(STR(?BewertungsjahrRMOA), "UNKNOWN", *), concat("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), concat("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrRMOA))) AS ?Jahr) # Should be after ?BewertungsjahrRMOA
+      
+    } # ----- End optimization group 3 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 299,520,000
+    
+    OPTIONAL
+    {
+      {
+        SELECT ?Process ?Anmerkung_Status_Content_tmp (GROUP_CONCAT(?Anmerkungen_tmp) AS ?Anmerkungen_Alle)
+        {
+          {
+            SELECT ?Process ?Anmerkung_Status_Content_tmp ?Anmerkungen_tmp
+            {
+              
+              { # ----- Begin optimization group 4 -----
+                
+                ?Memo lns:hasSaveDate ?MemoSaveDate . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 2	Current complexity: 908
+                BIND (STR(day-from-dateTime(?MemoSaveDate)) AS ?MemoDayRaw7) # Should be after ?MemoSaveDate
+                BIND (STR(month-from-dateTime(?MemoSaveDate)) AS ?MemoMonthRaw7) # Should be after ?MemoSaveDate
+                BIND (IF(string-length(?MemoDayRaw7) = 1, concat("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) # Should be after ?MemoDayRaw7
+                BIND (IF(string-length(?MemoMonthRaw7) = 1, concat("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) # Should be after ?MemoMonthRaw7
+                ?Process lns:hasMemo ?Memo . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 757	Unique objects: 908	Current complexity: 908
+                ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp . # 	Collection size: 22,038	Predicate collection size: 22,038	Unique subjects: 22,038	Unique objects: 6,002	Current complexity: 908
+                ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 908	Current complexity: 908
+                BIND (IF(string-length(?Anmerkung_Status_Content_tmp) > 200, concat(substring(?Anmerkung_Status_Content_tmp, 0, (200 - 3)), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content) # Should be after ?Anmerkung_Status_Content_tmp, ?Anmerkung_Status_Link
+                BIND (concat(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(year-from-dateTime(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp) # Should be after ?MemoSaveDate, ?Anmerkung_Status_Content, ?MemoDay7, ?MemoMonth7
+                
+              } # ----- End optimization group 4 -----
+              # ESTIMATED NUMBER OF ITERATIONS: 908
+              
+            }
+            ORDER BY DESC(?MemoSaveDate)
+          }
+        }
+        GROUP BY ?Process ?Anmerkung_Status_Content_tmp
+      }
+    }
+    BIND (replace(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+    BIND (?Memo_tmp)
+    BIND (string-length(?Anmerkung_Status_Content_tmp) AS ?Memo_string_komplett)
+    BIND (string-length(?Memo) AS ?Memo_string)
+    {
+      
+      { # ----- Begin optimization group 5 -----
+        
+        VALUES (?Status) {
+          ("Läuft")
+        }
+        ?_anon_2e9dad82d5054492a6cb789158252b3e551 rdfs:label "RMOA_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+        ?FactRMOA_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e551 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+        ?Session lns:hasFact ?FactRMOA_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+        ?FactRMOA_Status lns:hasValue "Läuft" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+        
+      } # ----- End optimization group 5 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+      
+    }
+    UNION
+    {
+      
+      { # ----- Begin optimization group 6 -----
+        
+        VALUES (?Status) {
+          ("Geplant")
+        }
+        ?_anon_2e9dad82d5054492a6cb789158252b3e555 rdfs:label "RMOA_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+        ?FactRMOA_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e555 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+        ?Session lns:hasFact ?FactRMOA_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+        ?FactRMOA_Status lns:hasValue "Geplant" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+        
+      } # ----- End optimization group 6 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+      
+    }
+    UNION
+    {
+      
+      { # ----- Begin optimization group 7 -----
+        
+        VALUES (?Status) {
+          ("Abgeschlossen")
+        }
+        ?FactRMOA_Status lns:hasValue "Abgeschlossen" . # 	Collection size: 32	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 32
+        ?Session lns:hasFact ?FactRMOA_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 32
+        ?FactRMOA_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e559 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 32
+        ?_anon_2e9dad82d5054492a6cb789158252b3e559 rdfs:label "RMOA_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 32
+        
+      } # ----- End optimization group 7 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 32
+      
+    }
+    UNION
+    {
+      
+      { # ----- Begin optimization group 8 -----
+        
+        VALUES (?Status) {
+          ("Depriorisiert")
+        }
+        ?FactRMOA_Status lns:hasValue "Depriorisiert" . # 	Collection size: 0	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 0
+        ?Session lns:hasFact ?FactRMOA_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 0
+        ?FactRMOA_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e563 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 0
+        ?_anon_2e9dad82d5054492a6cb789158252b3e563 rdfs:label "RMOA_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 0
+        
+      } # ----- End optimization group 8 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 0
+      
+    }
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 9 -----
+        
+        ?_anon_2e9dad82d5054492a6cb789158252b3e567 rdfs:label "RMOA_Welche Teams sind für die Bearbeitung des Dossiers zuständig" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+        ?FactRMOA4 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e567 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+        ?Session lns:hasFact ?FactRMOA4 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+        ?FactRMOA4 lns:hasValue ?Zuständigkeit . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+        
+      } # ----- End optimization group 9 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+      
+    }
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 10 -----
+        
+        ?_anon_2e9dad82d5054492a6cb789158252b3e571 rdfs:label "RMOA_Besorgnis" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+        ?FactRMOABesorgnis lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e571 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+        ?Session lns:hasFact ?FactRMOABesorgnis . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+        ?FactRMOABesorgnis lns:hasValue ?Besorgnis . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+        
+      } # ----- End optimization group 10 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+      
+    }
+  }
+  UNION
+  {
+    {
+      
+      { # ----- Begin optimization group 11 -----
+        
+        ?Process lns:hasEstablished lns:Prozess\_SEV . # 	Collection size: 48	Predicate collection size: 4,724	Unique subjects: 1,673	Unique objects: 52	Current complexity: 48
+        ?Process lns:hasMemosLink ?Memos . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 48
+        ?Session lns:hasFact ?FactBesorgnis . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 299,520
+        ?FactBesorgnis lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e577 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 299,520
+        ?_anon_2e9dad82d5054492a6cb789158252b3e577 rdfs:label "SEV_Aktueller Verfahrensstatus_Besorgnis" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 299,520
+        ?FactBesorgnis lns:hasValue ?BesorgnisSEV . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 299,520
+        BIND (?BesorgnisSEV AS ?Besorgnis) # Should be after ?BesorgnisSEV
+        BIND (concat("[SEV|", STR(?ProcessLabel), "]") AS ?Prozess) # Should be after ?ProcessLabel
+        ?Session lns:hasFact ?FactSEV1 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 1,216,008,327.911516
+        ?FactSEV1 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e581 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 1,216,008,327.911516
+        ?_anon_2e9dad82d5054492a6cb789158252b3e581 rdfs:label "SEV_Jahr" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1,216,008,327.911516
+        ?FactSEV1 lns:hasFormattedValue ?BewertungsjahrSEV . # 	Collection size: 2,764	Predicate collection size: 2,764	Unique subjects: 2,764	Unique objects: 90	Current complexity: 1,216,008,327.911516
+        BIND (IF(REGEX(STR(?BewertungsjahrSEV), "UNKNOWN", *), concat("%%(color:gray)SEV Start:%% <i>%%(color:gray)unbekannt%%</i>"), concat("%%(color:gray)SEV Start:%% ", STR(?BewertungsjahrSEV))) AS ?Jahr) # Should be after ?BewertungsjahrSEV
+        
+      } # ----- End optimization group 11 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1,216,008,327.911516
+      
+      OPTIONAL
+      {
+        {
+          SELECT ?Process (GROUP_CONCAT(?Anmerkungen_tmp) AS ?Anmerkungen_Alle)
+          {
+            {
+              SELECT ?Process ?Anmerkungen_tmp
+              {
+                
+                { # ----- Begin optimization group 12 -----
+                  
+                  ?Memo lns:hasSaveDate ?MemoSaveDate . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 2	Current complexity: 908
+                  BIND (STR(day-from-dateTime(?MemoSaveDate)) AS ?MemoDayRaw7) # Should be after ?MemoSaveDate
+                  BIND (STR(month-from-dateTime(?MemoSaveDate)) AS ?MemoMonthRaw7) # Should be after ?MemoSaveDate
+                  BIND (IF(string-length(?MemoDayRaw7) = 1, concat("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) # Should be after ?MemoDayRaw7
+                  BIND (IF(string-length(?MemoMonthRaw7) = 1, concat("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) # Should be after ?MemoMonthRaw7
+                  ?Process lns:hasMemo ?Memo . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 757	Unique objects: 908	Current complexity: 908
+                  ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp . # 	Collection size: 22,038	Predicate collection size: 22,038	Unique subjects: 22,038	Unique objects: 6,002	Current complexity: 908
+                  ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 908	Current complexity: 908
+                  BIND (IF(string-length(?Anmerkung_Status_Content_tmp) > 200, concat(substring(?Anmerkung_Status_Content_tmp, 0, (200 - 3)), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content) # Should be after ?Anmerkung_Status_Content_tmp, ?Anmerkung_Status_Link
+                  BIND (concat(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(year-from-dateTime(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp) # Should be after ?MemoSaveDate, ?Anmerkung_Status_Content, ?MemoDay7, ?MemoMonth7
+                  
+                } # ----- End optimization group 12 -----
+                # ESTIMATED NUMBER OF ITERATIONS: 908
+                
+              }
+              ORDER BY DESC(?MemoSaveDate)
+            }
+          }
+          GROUP BY ?Process
+        }
+      }
+      BIND (replace(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+      BIND (?Memo_tmp)
+      BIND (string-length(?Memo_tmp) AS ?Memo_string)
+      {
+        
+        { # ----- Begin optimization group 13 -----
+          
+          VALUES (?Status) {
+            ("Läuft")
+          }
+          ?_anon_2e9dad82d5054492a6cb789158252b3e589 rdfs:label "SEV_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+          ?FactSEV_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e589 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+          ?Session lns:hasFact ?FactSEV_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+          ?FactSEV_Status lns:hasValue "Läuft" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+          
+        } # ----- End optimization group 13 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+        
+      }
+      UNION
+      {
+        
+        { # ----- Begin optimization group 14 -----
+          
+          VALUES (?Status) {
+            ("Geplant")
+          }
+          ?_anon_2e9dad82d5054492a6cb789158252b3e593 rdfs:label "SEV_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+          ?FactSEV_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e593 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+          ?Session lns:hasFact ?FactSEV_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+          ?FactSEV_Status lns:hasValue "Geplant" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+          
+        } # ----- End optimization group 14 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+        
+      }
+      UNION
+      {
+        
+        { # ----- Begin optimization group 15 -----
+          
+          VALUES (?Status) {
+            ("Abgeschlossen")
+          }
+          ?FactSEV_Status lns:hasValue "Abgeschlossen" . # 	Collection size: 32	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 32
+          ?Session lns:hasFact ?FactSEV_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 32
+          ?FactSEV_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e597 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 32
+          ?_anon_2e9dad82d5054492a6cb789158252b3e597 rdfs:label "SEV_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 32
+          
+        } # ----- End optimization group 15 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 32
+        
+      }
+      UNION
+      {
+        
+        { # ----- Begin optimization group 16 -----
+          
+          VALUES (?Status) {
+            ("Depriorisiert")
+          }
+          ?FactSEV_Status lns:hasValue "Depriorisiert" . # 	Collection size: 0	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 0
+          ?Session lns:hasFact ?FactSEV_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 0
+          ?FactSEV_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e601 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 0
+          ?_anon_2e9dad82d5054492a6cb789158252b3e601 rdfs:label "SEV_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 0
+          
+        } # ----- End optimization group 16 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 0
+        
+      }
+      OPTIONAL
+      {
+        
+        { # ----- Begin optimization group 17 -----
+          
+          ?_anon_2e9dad82d5054492a6cb789158252b3e605 rdfs:label "SEV_Welche Teams sind für die Bearbeitung des Dossiers zuständig" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+          ?FactSEV4 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e605 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+          ?Session lns:hasFact ?FactSEV4 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+          ?FactSEV4 lns:hasValue ?Zuständigkeit . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+          
+        } # ----- End optimization group 17 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+        
+      }
+    }
+    UNION
+    {
+      {
+        
+        { # ----- Begin optimization group 18 -----
+          
+          ?Process lns:hasEstablished lns:Prozess\_SVHC . # 	Collection size: 32	Predicate collection size: 4,724	Unique subjects: 1,673	Unique objects: 52	Current complexity: 32
+          ?Process lns:hasMemosLink ?Memos . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 32
+          BIND (concat("[SVHC|", STR(?ProcessLabel), "]") AS ?Prozess) # Should be after ?ProcessLabel
+          ?Session lns:hasFact ?FactSVHC1 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 199,680,000
+          ?FactSVHC1 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e611 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 199,680,000
+          ?_anon_2e9dad82d5054492a6cb789158252b3e611 rdfs:label "SVHC_Jahr" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 199,680,000
+          ?FactSVHC1 lns:hasFormattedValue ?BewertungsjahrSVHC . # 	Collection size: 2,764	Predicate collection size: 2,764	Unique subjects: 2,764	Unique objects: 90	Current complexity: 199,680,000
+          
+        } # ----- End optimization group 18 -----
+        # ESTIMATED NUMBER OF ITERATIONS: 199,680,000
+        
+        OPTIONAL
+        {
+          
+          { # ----- Begin optimization group 19 -----
+            
+            ?Session lns:hasFact ?FactSVHCTermin . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 4.059857
+            ?FactSVHCTermin lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e615 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 4.059857
+            ?_anon_2e9dad82d5054492a6cb789158252b3e615 rdfs:label "SVHC_Termin" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 4.059857
+            ?FactSVHCTermin lns:hasValue ?SVHCJahrTermin . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 4.059857
+            
+          } # ----- End optimization group 19 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 4.059857
+          
+        }
+        BIND (IF(REGEX(STR(?BewertungsjahrSVHC), "UNKNOWN", *), concat("%%(color:gray)Einreichung bei ECHA: %%", "%%(color:gray)<i>unbekannt</i>%%"), IF(REGEX(STR(?SVHCJahrTermin), "Feb", *) || REGEX(STR(?SVHCJahrTermin), "Aug", *), concat("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrSVHC), " (", STR(?SVHCJahrTermin), ")"), concat("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrSVHC)))) AS ?Jahr)
+        OPTIONAL
+        {
+          {
+            SELECT ?Process (GROUP_CONCAT(?Anmerkungen_tmp) AS ?Anmerkungen_Alle)
+            {
+              {
+                SELECT ?Process ?Anmerkungen_tmp
+                {
+                  
+                  { # ----- Begin optimization group 20 -----
+                    
+                    ?Memo lns:hasSaveDate ?MemoSaveDate . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 2	Current complexity: 908
+                    BIND (STR(day-from-dateTime(?MemoSaveDate)) AS ?MemoDayRaw7) # Should be after ?MemoSaveDate
+                    BIND (STR(month-from-dateTime(?MemoSaveDate)) AS ?MemoMonthRaw7) # Should be after ?MemoSaveDate
+                    BIND (IF(string-length(?MemoDayRaw7) = 1, concat("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) # Should be after ?MemoDayRaw7
+                    BIND (IF(string-length(?MemoMonthRaw7) = 1, concat("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) # Should be after ?MemoMonthRaw7
+                    ?Process lns:hasMemo ?Memo . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 757	Unique objects: 908	Current complexity: 908
+                    ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp . # 	Collection size: 22,038	Predicate collection size: 22,038	Unique subjects: 22,038	Unique objects: 6,002	Current complexity: 908
+                    ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 908	Current complexity: 908
+                    BIND (IF(string-length(?Anmerkung_Status_Content_tmp) > 200, concat(substring(?Anmerkung_Status_Content_tmp, 0, (200 - 3)), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content) # Should be after ?Anmerkung_Status_Content_tmp, ?Anmerkung_Status_Link
+                    BIND (concat(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(year-from-dateTime(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp) # Should be after ?MemoSaveDate, ?Anmerkung_Status_Content, ?MemoDay7, ?MemoMonth7
+                    
+                  } # ----- End optimization group 20 -----
+                  # ESTIMATED NUMBER OF ITERATIONS: 908
+                  
+                }
+                ORDER BY DESC(?MemoSaveDate)
+              }
+            }
+            GROUP BY ?Process
+          }
+        }
+        BIND (replace(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+        BIND (?Memo_tmp)
+        BIND (string-length(?Memo_tmp) AS ?Memo_string)
+        {
+          
+          { # ----- Begin optimization group 21 -----
+            
+            VALUES (?Status) {
+              ("Läuft")
+            }
+            ?_anon_2e9dad82d5054492a6cb789158252b3e623 rdfs:label "SVHC_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+            ?FactSVHC_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e623 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+            ?Session lns:hasFact ?FactSVHC_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+            ?FactSVHC_Status lns:hasValue "Läuft" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+            
+          } # ----- End optimization group 21 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+          
+        }
+        UNION
+        {
+          
+          { # ----- Begin optimization group 22 -----
+            
+            VALUES (?Status) {
+              ("Geplant")
+            }
+            ?_anon_2e9dad82d5054492a6cb789158252b3e627 rdfs:label "SVHC_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+            ?FactSVHC_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e627 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+            ?Session lns:hasFact ?FactSVHC_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+            ?FactSVHC_Status lns:hasValue "Geplant" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+            
+          } # ----- End optimization group 22 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+          
+        }
+        UNION
+        {
+          
+          { # ----- Begin optimization group 23 -----
+            
+            VALUES (?Status) {
+              ("Abgeschlossen")
+            }
+            ?FactSVHC_Status lns:hasValue "Abgeschlossen" . # 	Collection size: 32	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 32
+            ?Session lns:hasFact ?FactSVHC_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 32
+            ?FactSVHC_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e631 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 32
+            ?_anon_2e9dad82d5054492a6cb789158252b3e631 rdfs:label "SVHC_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 32
+            
+          } # ----- End optimization group 23 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 32
+          
+        }
+        UNION
+        {
+          
+          { # ----- Begin optimization group 24 -----
+            
+            VALUES (?Status) {
+              ("Depriorisiert")
+            }
+            ?FactSVHC_Status lns:hasValue "Depriorisiert" . # 	Collection size: 0	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 0
+            ?Session lns:hasFact ?FactSVHC_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 0
+            ?FactSVHC_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e635 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 0
+            ?_anon_2e9dad82d5054492a6cb789158252b3e635 rdfs:label "SVHC_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 0
+            
+          } # ----- End optimization group 24 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 0
+          
+        }
+        OPTIONAL
+        {
+          
+          { # ----- Begin optimization group 25 -----
+            
+            ?_anon_2e9dad82d5054492a6cb789158252b3e639 rdfs:label "SVHC_Welche Teams sind für die Bearbeitung des Dossiers zuständig" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+            ?FactSVHC4 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e639 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+            ?Session lns:hasFact ?FactSVHC4 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+            ?FactSVHC4 lns:hasValue ?Zuständigkeit . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+            
+          } # ----- End optimization group 25 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+          
+        }
+        OPTIONAL
+        {
+          
+          { # ----- Begin optimization group 26 -----
+            
+            ?_anon_2e9dad82d5054492a6cb789158252b3e643 rdfs:label "SVHC_Besorgnis" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+            ?FactSVHCBesorgnis lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e643 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+            ?Session lns:hasFact ?FactSVHCBesorgnis . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+            ?FactSVHCBesorgnis lns:hasValue ?Besorgnis . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+            
+          } # ----- End optimization group 26 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+          
+        }
+      }
+      UNION
+      {
+        {
+          
+          { # ----- Begin optimization group 27 -----
+            
+            ?Process lns:hasEstablished ?_anon_2e9dad82d5054492a6cb789158252b3e646 . # 	Collection size: 4,724	Predicate collection size: 4,724	Unique subjects: 1,673	Unique objects: 52	Current complexity: 4,724
+            ?_anon_2e9dad82d5054492a6cb789158252b3e646 rdfs:label "Prozess_Beschränkung" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 4,724
+            ?Process lns:hasMemosLink ?Memos . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 4,724
+            BIND (concat("[Beschränkung|", STR(?ProcessLabel), "]") AS ?Prozess) # Should be after ?ProcessLabel
+            ?Session lns:hasFact ?FactBeschränkung1 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 29,477,760,000
+            ?FactBeschränkung1 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e650 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 29,477,760,000
+            ?_anon_2e9dad82d5054492a6cb789158252b3e650 rdfs:label "Beschränkung_Jahr" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 29,477,760,000
+            ?FactBeschränkung1 lns:hasFormattedValue ?BewertungsjahrBeschränkung . # 	Collection size: 2,764	Predicate collection size: 2,764	Unique subjects: 2,764	Unique objects: 90	Current complexity: 29,477,760,000
+            BIND (IF(REGEX(STR(?BewertungsjahrBeschränkung), "UNKNOWN", *), concat("%%(color:gray)Einreichung bei ECHA:%% <i>%%(color:gray)unbekannt%%</i>"), concat("%%(color:gray)Einreichung bei ECHA:%% ", STR(?BewertungsjahrBeschränkung))) AS ?Jahr) # Should be after ?BewertungsjahrBeschränkung
+            
+          } # ----- End optimization group 27 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 29,477,760,000
+          
+          OPTIONAL
+          {
+            {
+              SELECT ?Process (GROUP_CONCAT(?Anmerkungen_tmp) AS ?Anmerkungen_Alle)
+              {
+                {
+                  SELECT ?Process ?Anmerkungen_tmp
+                  {
+                    
+                    { # ----- Begin optimization group 28 -----
+                      
+                      ?Memo lns:hasSaveDate ?MemoSaveDate . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 2	Current complexity: 908
+                      BIND (STR(day-from-dateTime(?MemoSaveDate)) AS ?MemoDayRaw7) # Should be after ?MemoSaveDate
+                      BIND (STR(month-from-dateTime(?MemoSaveDate)) AS ?MemoMonthRaw7) # Should be after ?MemoSaveDate
+                      BIND (IF(string-length(?MemoDayRaw7) = 1, concat("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) # Should be after ?MemoDayRaw7
+                      BIND (IF(string-length(?MemoMonthRaw7) = 1, concat("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) # Should be after ?MemoMonthRaw7
+                      ?Process lns:hasMemo ?Memo . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 757	Unique objects: 908	Current complexity: 908
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp . # 	Collection size: 22,038	Predicate collection size: 22,038	Unique subjects: 22,038	Unique objects: 6,002	Current complexity: 908
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 908	Current complexity: 908
+                      BIND (IF(string-length(?Anmerkung_Status_Content_tmp) > 200, concat(substring(?Anmerkung_Status_Content_tmp, 0, (200 - 3)), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content) # Should be after ?Anmerkung_Status_Content_tmp, ?Anmerkung_Status_Link
+                      BIND (concat(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(year-from-dateTime(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp) # Should be after ?MemoSaveDate, ?Anmerkung_Status_Content, ?MemoDay7, ?MemoMonth7
+                      
+                    } # ----- End optimization group 28 -----
+                    # ESTIMATED NUMBER OF ITERATIONS: 908
+                    
+                  }
+                  ORDER BY DESC(?MemoSaveDate)
+                }
+              }
+              GROUP BY ?Process
+            }
+          }
+          BIND (replace(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+          BIND (?Memo_tmp)
+          BIND (string-length(?Memo_tmp) AS ?Memo_string)
+          {
+            
+            { # ----- Begin optimization group 29 -----
+              
+              VALUES (?Status) {
+                ("Läuft")
+              }
+              ?_anon_2e9dad82d5054492a6cb789158252b3e658 rdfs:label "Beschränkung_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactBeschränkung_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e658 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactBeschränkung_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactBeschränkung_Status lns:hasValue "Läuft" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 29 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 30 -----
+              
+              VALUES (?Status) {
+                ("Geplant")
+              }
+              ?_anon_2e9dad82d5054492a6cb789158252b3e662 rdfs:label "Beschränkung_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactBeschränkung_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e662 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactBeschränkung_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactBeschränkung_Status lns:hasValue "Geplant" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 30 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 31 -----
+              
+              VALUES (?Status) {
+                ("Abgeschlossen")
+              }
+              ?FactBeschränkung_Status lns:hasValue "Abgeschlossen" . # 	Collection size: 32	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 32
+              ?Session lns:hasFact ?FactBeschränkung_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 32
+              ?FactBeschränkung_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e666 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 32
+              ?_anon_2e9dad82d5054492a6cb789158252b3e666 rdfs:label "Beschränkung_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 32
+              
+            } # ----- End optimization group 31 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 32
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 32 -----
+              
+              VALUES (?Status) {
+                ("Depriorisiert")
+              }
+              ?FactBeschränkung_Status lns:hasValue "Depriorisiert" . # 	Collection size: 0	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 0
+              ?Session lns:hasFact ?FactBeschränkung_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 0
+              ?FactBeschränkung_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e670 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 0
+              ?_anon_2e9dad82d5054492a6cb789158252b3e670 rdfs:label "Beschränkung_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 0
+              
+            } # ----- End optimization group 32 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 0
+            
+          }
+          OPTIONAL
+          {
+            
+            { # ----- Begin optimization group 33 -----
+              
+              ?_anon_2e9dad82d5054492a6cb789158252b3e674 rdfs:label "Beschränkung_Welche Teams sind für die Bearbeitung des Dossiers zuständig" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactBeschränkung4 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e674 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactBeschränkung4 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactBeschränkung4 lns:hasValue ?Zuständigkeit . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 33 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+        }
+        UNION
+        {
+          
+          { # ----- Begin optimization group 34 -----
+            
+            ?Process lns:hasEstablished lns:Prozess\_EK . # 	Collection size: 32	Predicate collection size: 4,724	Unique subjects: 1,673	Unique objects: 52	Current complexity: 32
+            ?Process lns:hasMemosLink ?Memos . # 	Collection size: 2,972	Predicate collection size: 2,972	Unique subjects: 2,972	Unique objects: 2,972	Current complexity: 32
+            BIND (concat("[CLH|", STR(?ProcessLabel), "]") AS ?Prozess) # Should be after ?ProcessLabel
+            
+          } # ----- End optimization group 34 -----
+          # ESTIMATED NUMBER OF ITERATIONS: 32,000
+          
+          OPTIONAL
+          {
+            
+            { # ----- Begin optimization group 35 -----
+              
+              ?_anon_2e9dad82d5054492a6cb789158252b3e680 rdfs:label "E+K_Jahr" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactEK1 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e680 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactEK1 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactEK1 lns:hasFormattedValue ?BewertungsjahrCLH . # 	Collection size: 2,764	Predicate collection size: 2,764	Unique subjects: 2,764	Unique objects: 90	Current complexity: 38.609929
+              BIND (IF(REGEX(STR(?BewertungsjahrCLH), "UNKNOWN", *), concat("%%(color:gray)CLH Start:%% <i>%%(color:gray)unbekannt%%</i>"), concat("%%(color:gray)CLH Start:%% ", STR(?BewertungsjahrCLH))) AS ?Jahr) # Should be after ?BewertungsjahrCLH
+              
+            } # ----- End optimization group 35 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+          OPTIONAL
+          {
+            {
+              SELECT ?Process (GROUP_CONCAT(?Anmerkungen_tmp) AS ?Anmerkungen_Alle)
+              {
+                {
+                  SELECT ?Process ?Anmerkungen_tmp
+                  {
+                    
+                    { # ----- Begin optimization group 36 -----
+                      
+                      ?Memo lns:hasSaveDate ?MemoSaveDate . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 2	Current complexity: 908
+                      BIND (STR(day-from-dateTime(?MemoSaveDate)) AS ?MemoDayRaw7) # Should be after ?MemoSaveDate
+                      BIND (STR(month-from-dateTime(?MemoSaveDate)) AS ?MemoMonthRaw7) # Should be after ?MemoSaveDate
+                      BIND (IF(string-length(?MemoDayRaw7) = 1, concat("0", ?MemoDayRaw7), ?MemoDayRaw7) AS ?MemoDay7) # Should be after ?MemoDayRaw7
+                      BIND (IF(string-length(?MemoMonthRaw7) = 1, concat("0", ?MemoMonthRaw7), ?MemoMonthRaw7) AS ?MemoMonth7) # Should be after ?MemoMonthRaw7
+                      ?Process lns:hasMemo ?Memo . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 757	Unique objects: 908	Current complexity: 908
+                      ?Memo lns:hasContent ?Anmerkung_Status_Content_tmp . # 	Collection size: 22,038	Predicate collection size: 22,038	Unique subjects: 22,038	Unique objects: 6,002	Current complexity: 908
+                      ?Memo lns:hasMemoArticle ?Anmerkung_Status_Link . # 	Collection size: 908	Predicate collection size: 908	Unique subjects: 908	Unique objects: 908	Current complexity: 908
+                      BIND (IF(string-length(?Anmerkung_Status_Content_tmp) > 200, concat(substring(?Anmerkung_Status_Content_tmp, 0, (200 - 3)), "[...|", STR(?Anmerkung_Status_Link), "]"), ?Anmerkung_Status_Content_tmp) AS ?Anmerkung_Status_Content) # Should be after ?Anmerkung_Status_Content_tmp, ?Anmerkung_Status_Link
+                      BIND (concat(STR(?Anmerkung_Status_Content), "\n", "%%(color:gray)%%(font-size:85%)", ?MemoDay7, ".", ?MemoMonth7, ".", STR(year-from-dateTime(?MemoSaveDate)), "%%%%") AS ?Anmerkungen_tmp) # Should be after ?MemoSaveDate, ?Anmerkung_Status_Content, ?MemoDay7, ?MemoMonth7
+                      
+                    } # ----- End optimization group 36 -----
+                    # ESTIMATED NUMBER OF ITERATIONS: 908
+                    
+                  }
+                  ORDER BY DESC(?MemoSaveDate)
+                }
+              }
+              GROUP BY ?Process
+            }
+          }
+          BIND (replace(?Anmerkungen_Alle, "(?s)\\u200B\\n\\u200B.*", "") AS ?Memo_tmp)
+          BIND (?Memo_tmp)
+          BIND (string-length(?Memo_tmp) AS ?Memo_string)
+          {
+            
+            { # ----- Begin optimization group 37 -----
+              
+              VALUES (?Status) {
+                ("Läuft")
+              }
+              ?_anon_2e9dad82d5054492a6cb789158252b3e688 rdfs:label "E+K_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactCLH_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e688 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactCLH_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactCLH_Status lns:hasValue "Läuft" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 37 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 38 -----
+              
+              VALUES (?Status) {
+                ("Geplant")
+              }
+              ?_anon_2e9dad82d5054492a6cb789158252b3e692 rdfs:label "E+K_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactCLH_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e692 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactCLH_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactCLH_Status lns:hasValue "Geplant" . # 	Collection size: 80	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 38 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 39 -----
+              
+              VALUES (?Status) {
+                ("Abgeschlossen")
+              }
+              ?FactCLH_Status lns:hasValue "Abgeschlossen" . # 	Collection size: 32	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 32
+              ?Session lns:hasFact ?FactCLH_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 32
+              ?FactCLH_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e696 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 32
+              ?_anon_2e9dad82d5054492a6cb789158252b3e696 rdfs:label "E+K_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 32
+              
+            } # ----- End optimization group 39 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 32
+            
+          }
+          UNION
+          {
+            
+            { # ----- Begin optimization group 40 -----
+              
+              VALUES (?Status) {
+                ("Depriorisiert")
+              }
+              ?FactCLH_Status lns:hasValue "Depriorisiert" . # 	Collection size: 0	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 0
+              ?Session lns:hasFact ?FactCLH_Status . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 0
+              ?FactCLH_Status lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e700 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 0
+              ?_anon_2e9dad82d5054492a6cb789158252b3e700 rdfs:label "E+K_Aktueller Verfahrensstatus" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 0
+              
+            } # ----- End optimization group 40 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 0
+            
+          }
+          OPTIONAL
+          {
+            
+            { # ----- Begin optimization group 41 -----
+              
+              ?_anon_2e9dad82d5054492a6cb789158252b3e704 rdfs:label "E+K_Welche Teams sind für die Bearbeitung des Dossiers zuständig" . # 	Collection size: 1	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 1
+              ?FactEK4 lns:hasTerminologyObject ?_anon_2e9dad82d5054492a6cb789158252b3e704 . # 	Collection size: 5,444	Predicate collection size: 5,444	Unique subjects: 5,444	Unique objects: 141	Current complexity: 38.609929
+              ?Session lns:hasFact ?FactEK4 . # 	Collection size: 6,240	Predicate collection size: 6,240	Unique subjects: 1,537	Unique objects: 6,240	Current complexity: 38.609929
+              ?FactEK4 lns:hasValue ?Zuständigkeit . # 	Collection size: 6,288	Predicate collection size: 6,288	Unique subjects: 6,288	Unique objects: 106	Current complexity: 38.609929
+              
+            } # ----- End optimization group 41 -----
+            # ESTIMATED NUMBER OF ITERATIONS: 38.609929
+            
+          }
+        }
+      }
+    }
+  }
+  BIND (BOUND(?Memo_tmp) AS ?Memo_bound)
+  FILTER (!REGEX(STR(?EC_tmp), "123-45-6", *))
+  BIND (?EC_tmp)
+}
+ORDER BY ASC(lower-case(?Name))
+
+# NOTE: Optimization groups are evaluated one after another exactly in the given order.
+# If there are too many optimization groups consisting of a single statement pattern,
+# then one should try to relocate the following clauses by hand:
+# VALUES, BIND, OPTIONAL, property paths with '*' and/or '+' (the latter can be also surrounded with brackets).
+# Sub-SELECTs will always be evaluated first."	

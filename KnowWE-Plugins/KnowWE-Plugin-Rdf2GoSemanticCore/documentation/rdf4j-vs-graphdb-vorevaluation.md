@@ -190,6 +190,87 @@ werden** (gleiche zwei Änderungen je Seite).
 RDF4J schnell sind, hieße die Status-UNIONs und die BINDs in den Prozess-Blöcken auflösen (je Seite 300–800 Zeilen);
 mit dem Profil ist das nicht nötig.
 
+## Nachtrag 01.12. (3): Wie GraphDB plant, was bei RDF4J noch fehlt
+
+GraphDB gibt seinen Plan mit `FROM <http://www.ontotext.com/explain>` vor dem `WHERE` als Text zurück (Pläne in
+`rdf4j-vs-graphdb-material/graphdb-plans/`). Die Unterschiede zu RDF4J:
+
+1. **UNIONs werden verteilt:** Muster vor einer UNION kopiert GraphDB in jeden Zweig. Jeder Zweig wird als eigene
+   „optimization group“ geplant. Ein Beispiel ist die Suche: `?Page rdf:type ?Type . ?Type rdfs:label ?TypeLabel`
+   steht im Plan in jedem der fünf Zweige hinter `?Page lns:hasSubstance_Name ?Content`. In der Prozessübersicht steht
+   die Prozess-UNION in jedem Stoff-Zweig.
+2. **BIND und FILTER sind keine Grenzen:** Sie werden direkt hinter die Muster gesetzt, die ihre Variablen binden
+   (Kommentar „Should be after ?x“). Konstante BINDs werden zu `VALUES`.
+3. **Statistik je Prädikat:** Zu jedem Muster stehen Collection size, Unique subjects/objects und die Kosten an der
+   jeweiligen Stelle im Plan.
+4. **Pfade** wie `includesReference+` beginnen beim schon gebundenen Ende (Stoffgruppen: erst `?Link_hsg`, dann der
+   Pfad, dann EC/CAS).
+
+Bei RDF4J mit `RDF_RDF4J_OPTIMIZED` bleiben (Harness, je eine Abfrage, GraphDB mit Logging auf WARN):
+
+| Abfrage | RDF4J optimiert | GraphDB | Ursache in RDF4J |
+|---|---|---|---|
+| Prozess-/Gantt-Übersichten | 0,55–0,8 s | 0,18–0,25 s | Stoff-Zweig startet bei allen Stoffen (348.000 Zeilen) statt beim Prozess |
+| Stoffgruppen | 2,3 s | 0,06 s | Pfad `includesReference+` für 193.000 Zwischenzeilen einzeln ausgewertet (`costEstimate=1` für den Pfad) |
+| Suche, alte UNION-Form | 5 s | 0,02 s | erledigt durch die VALUES-Form im KnowSECSearchProvider (20 ms) |
+
+Getestet und verworfen:
+- **BIND in der Prozessübersicht hinter die EC-Muster schieben:** 0,7 → 0,6 s, die Reihenfolge über die UNIONs
+  hinweg bleibt.
+- **Generisches „BIND nach oben ziehen“ im Optimizer** (Join(Extension(X), Y) → Extension(Join(X, Y))): 20–30 s
+  statt 0,7 s und in zwei Abfragen falsche Ergebnisse.
+- **Stoffgruppen-Muster von Hand in beide UNION-Zweige verteilen:** unverändert 2,4 s, RDF4J wählt trotzdem die
+  EC-Verknüpfung vor dem Pfad.
+
+**Einschätzung:** Was zu GraphDB fehlt, liegt im Join-Planer von RDF4J 4.3. Gemeint sind das Verteilen von UNIONs,
+„schwimmende“ BINDs und die Kostenschätzung von Pfaden. Mit Umschreiben der Abfragen ist es nur punktuell zu holen.
+Weiter käme man mit eigenen Statistiken (`EvaluationStatistics`, über dieselbe Factory einhängbar, z. B. hohe Kosten
+für Pfade mit ungebundenem Start) oder einem UNION-Verteiler nach GraphDB-Vorbild. Beides ist Arbeit an Interna des
+Planers mit Risiko für falsche Ergebnisse und bräuchte den wertgenauen Vergleich über alle Abfragen als Absicherung
+(`optimizer-prototyp/Compare.java`, `cmp.py`).
+
+## Nachtrag 01.12. (4): BIND wie GraphDB, Pfad-Statistik
+
+Zwei weitere Bausteine im Profil `*_RDF4J_OPTIMIZED` (denkbares-SemanticCore, `optimizer/`):
+- **`UnboundBindRelocator`:** Ein BIND, dessen Eingangsvariablen an seiner Stelle noch nicht gebunden sind, wird an
+  das Ende seiner Gruppe verschoben, wie GraphDB es macht („Should be after ?x“). Der ursprüngliche Knoten bleibt
+  ohne Elemente stehen, damit sich die Auswertungsreihenfolge nicht ändert. Damit liefern die **unveränderten**
+  Prod-Seiten (Prozessübersicht, Gantt-Übersichten) unter RDF4J dieselbe EC-Spalte wie unter GraphDB. Die
+  Seitenänderung aus Nachtrag (2) ist damit nicht mehr nötig, schadet aber nicht.
+- **`PathAwareEvaluationStatistics`:** RDF4J 4.3 schätzt einen Pfad wie `?a lns:includesReference+ ?b` wie ein
+  Muster über *alle* Prädikate (530.000 statt 4.100 Tripel). Der Join-Planer stellt ihn deshalb ans Ende, hinter
+  Kreuzprodukte. Die Statistik schätzt den Pfad über sein eigenes Prädikat; alle übrigen Schätzungen kommen
+  unverändert vom Store.
+
+Harness (alle 85 unveränderten Abfragen): wertgenau gleich GraphDB, Summe 12,6 s (vorher 14,1 s). Stoffgruppen
+3,1 s → 0,10 s, Page Type Definitions 38 → 3 ms, Identifier Definitions 56 → 5 ms; die Übersichten unverändert (in
+zwei Wiederholungen beide Varianten 0,56–0,8 s). Bench-Wiki mit `RDF_RDF4J_OPTIMIZED`:
+
+| Store | Start | Session-Tasks | Durchgang nacheinander | parallel | Stoffgruppen | Übersichten |
+|---|---|---|---|---|---|---|
+| RDF4J `RDF_SESAME` | 20 s | 8 s | 166 s | 38 s | 2,5 s | 17–18 s |
+| RDF4J optimiert (Stand Nachtrag 2) | 28 s | 14 s | 13,2 s | 6,0 s | 2,5 s | 0,70–0,81 s |
+| RDF4J `RDF_RDF4J_OPTIMIZED` (jetzt) | 19 s | 7 s | 12,0 s | 6,6 s | 0,09 s | 0,85–0,98 s |
+| GraphDB | 35 s | 20 s | 1,5 s | 0,8 s | 0,04 s | 0,15–0,26 s |
+
+Von den 12 s entfallen rund 4,5 s auf die sechs Übersichten und 6,4 s auf die nachgebaute Suche in alter UNION-Form
+(die echte Suche nutzt seit Nachtrag 2 `VALUES`: 20 ms). Die Zeiten der Übersichten im Wiki streuen mit der VM.
+
+### Risiko für unbekannte Abfragen
+
+- **Ergebnisse:** Die Pfad-Statistik ändert nur die Join-Reihenfolge, nie Ergebnisse. Die beiden anderen Bausteine
+  ändern Ergebnisse nur dort, wo strenges SPARQL und GraphDB auseinanderliegen: Ausdrücke in einer Gruppe sehen
+  außen gebundene Variablen, und ein BIND vor seinen Eingaben wird hinter sie gesetzt. Sie nähern RDF4J also an
+  GraphDB an, gegen das alle bestehenden Abfragen geschrieben und getestet sind. Schutzregeln: Eine Gruppe, deren BIND
+  eine außen gebundene Variable setzt, behält ihren Scope; ein BIND, dessen Ziel in der Gruppe anderweitig gebunden
+  wird, bleibt stehen. Geprüft wurden 85 Abfragen plus 3 Übersichts-Varianten wertgenau gegen GraphDB und die Tests
+  `ScopeOptimizedConfigTest` (UNION/OPTIONAL/MINUS/EXISTS/Sub-Select/Pfade).
+- **Laufzeit:** Ohne Scope wertet RDF4J eine Gruppe je äußerer Zeile mit deren Bindungen aus statt einmal per
+  Hash-Join. Das ist meist viel schneller, kann aber bei großen äußeren Mengen und teuren, kaum korrelierten Gruppen
+  langsamer sein. Gemessen: nur die alte Such-Abfrage, 4,7 → 5–6,6 s; alle anderen gleich oder schneller.
+- **Absicherung:** Das Profil ist opt-in (`@ruleset`); `%%SparqlBenchmark` misst alle Abfragen eines Wikis, und der
+  Harness `optimizer-prototyp/Compare.java` vergleicht Ergebnisse wertgenau gegen GraphDB.
+
 ## Nebenbefunde
 
 - `com.denkbares.utils.Stopwatch` misst mit `System.currentTimeMillis()`. In der VM springt die Uhr etwa alle 30 s

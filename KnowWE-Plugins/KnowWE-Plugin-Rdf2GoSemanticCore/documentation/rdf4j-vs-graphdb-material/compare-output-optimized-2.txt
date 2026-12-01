@@ -1,0 +1,30 @@
+== startup / compile
+RDF_SESAME             running  20.191s  sessions   8.481s  seq pass      166s  par pass    38.17s  failed [0, 0]
+RDF_GRAPHDB            running  35.172s  sessions   20.26s  seq pass    1.535s  par pass    0.824s  failed [0, 0]
+RDF_SESAME_OPTIMIZED   running  28.249s  sessions  13.739s  seq pass   13.158s  par pass    5.976s  failed [0, 0]
+RDF_RDF4J_OPTIMIZED    running  19.349s  sessions   6.898s  seq pass     12.0s  par pass    6.624s  failed [0, 0]
+
+== row differences (sequential rows)
+  [0, 0, 0, 'ERR']  Gantt-Übersichten ED|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos WHERE { { ?Process rdf:type lns:RMOA. ?Process rdfs:label ?ProcessLabel . ?Pr
+  [224, '-', '-', '-']  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Process rdf:type lns:RMOA. ?Process rdfs:lab
+  [224, '-', '-', '-']  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Process rdf:type lns:RMOA. ?Process rdfs:lab
+  [224, '-', '-', '-']  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Process rdf:type lns:RMOA. ?Process rdfs:lab
+  4 of 87 queries differ
+
+== slowest 15 (sequential median ms per run)
+      RDF_SESAME |    RDF_GRAPHDB | RDF_SESAME_OPT | RDF_RDF4J_OPTI
+           18461 |            153 |            780 |            845  Gantt-Übersichten PMT|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos WHERE { { ?Process rdf:type lns:RMOA
+           18311 |            174 |            699 |            ERR  Gantt-Übersichten ED|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos WHERE { { ?Process rdf:type lns:RMOA.
+           18124 |            261 |            809 |            865  Gantt-Übersichten CLH|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos WHERE { { ?Process rdf:type lns:RMOA
+           17815 |            190 |            810 |            984  Prozessübersicht|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Proc
+           17593 |              - |              - |              -  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Proc
+           17439 |              - |              - |              -  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Proc
+           17344 |            165 |            750 |            857  Gantt-Übersichten PBT|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Memos WHERE { { ?Process rdf:type lns:RMOA
+           17141 |            179 |            765 |            912  Gantt-Übersichten Gesamt|SELECT ?Name ?EC ?Typ ?Prozess ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Process
+           16301 |              - |              - |              -  SPARQL Benchmark|SELECT ?Name ?EC ?Typ ?Prozess ?Besorgnis ?Status ?Jahr ?Zuständigkeit ?Memos WHERE { { ?Proc
+            5169 |             19 |           5547 |           6352  SPARQL Benchmark|SELECT DISTINCT ?Page ?TypeLabel ?Name ?CAS ?EC ?Score ?Matched ?MatchedStringLength WHERE { 
+            2532 |             38 |           2514 |             93  Stoffgruppen|SELECT DISTINCT ?GMT_Nr ?Hauptstoffgruppe ?Unterstoffgruppen ?Kom_Jahr ?ARN_Dokument ?Besorgnis ?
+              40 |              2 |            119 |              4  Page Type Definitions|SELECT ?PageType (GROUP_CONCAT(?Identifier; separator=", ") AS ?Identifiers) WHERE { { S
+              52 |             18 |            114 |              4  Identifier Definitions|SELECT ?Identifier (GROUP_CONCAT(?PageType; separator=", ") AS ?PageTypes) { ?Identifie
+              19 |              1 |             40 |              1  Page Type Definitions|SELECT ?PageType (GROUP_CONCAT(?Identifier; separator=", ") AS ?Title_Priority) WHERE { 
+               2 |             35 |              5 |              3  Abgleich Stoffarbeit|SELECT DISTINCT ?Prozess ?Typ WHERE { ?Page rdf:type/lns:subIdentifiable lns:Process . ?P

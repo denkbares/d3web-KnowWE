@@ -1,0 +1,199 @@
+PREFIX lns: <lns:>
+PREFIX rdf: <rdf:>
+PREFIX rdfs: <rdfs:>
+
+SELECT DISTINCT ?Page ?TypeLabel ?Name ?CAS ?EC ?Score ?Matched ?MatchedStringLength
+{
+  {
+    
+    { # ----- Begin optimization group 1 -----
+      
+      VALUES (?Score) {
+        (10)
+      }
+      ?Page lns:hasSubstance\_Name ?Content . # 	Collection size: 2,416	Predicate collection size: 2,416	Unique subjects: 1,963	Unique objects: 1,661	Current complexity: 2,416
+      FILTER (REGEX(?Content, "fikt", "i"))
+      BIND (concat("Substance Name: ", ?Content) AS ?Matched) # Should be after ?Content
+      BIND (string-length(?Content) AS ?MatchedStringLength) # Should be after ?Content
+      ?Page rdf:type ?Type . # 	Collection size: 34,231	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 2,416.42355
+      ?Type rdfs:label ?TypeLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 2,416.61771
+      
+    } # ----- End optimization group 1 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 2,416.61771
+    
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 2 -----
+        
+        ?Page lns:hasFirstSubstance\_Name ?SubstanceName . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 1
+        
+      } # ----- End optimization group 2 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1
+      
+    }
+  }
+  UNION
+  {
+    
+    { # ----- Begin optimization group 3 -----
+      
+      VALUES (?Score) {
+        (9)
+      }
+      ?Page lns:hasGroup\_Name ?Content . # 	Collection size: 96	Predicate collection size: 96	Unique subjects: 96	Unique objects: 96	Current complexity: 96
+      FILTER (REGEX(?Content, "fikt", "i"))
+      BIND (concat("Group Name: ", ?Content) AS ?Matched) # Should be after ?Content
+      BIND (string-length(?Content) AS ?MatchedStringLength) # Should be after ?Content
+      ?Page rdf:type ?Type . # 	Collection size: 34,231	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 96.01683
+      ?Type rdfs:label ?TypeLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 96.024545
+      
+    } # ----- End optimization group 3 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 96.024545
+    
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 4 -----
+        
+        ?Page lns:hasFirstSubstance\_Name ?SubstanceName . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 1
+        
+      } # ----- End optimization group 4 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1
+      
+    }
+  }
+  UNION
+  {
+    
+    { # ----- Begin optimization group 5 -----
+      
+      VALUES (?Score) {
+        (8)
+      }
+      ?Page lns:hasCAS\_Number ?Content . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,208	Current complexity: 2,331
+      FILTER (REGEX(?Content, "fikt", "i"))
+      BIND (concat("CAS Number: ", ?Content) AS ?Matched) # Should be after ?Content
+      BIND (string-length(?Content) AS ?MatchedStringLength) # Should be after ?Content
+      ?Page rdf:type ?Type . # 	Collection size: 34,231	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 2,331.408649
+      ?Type rdfs:label ?TypeLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 2,331.595978
+      
+    } # ----- End optimization group 5 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 2,331.595978
+    
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 6 -----
+        
+        ?Page lns:hasFirstSubstance\_Name ?SubstanceName . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 1
+        
+      } # ----- End optimization group 6 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1
+      
+    }
+  }
+  UNION
+  {
+    
+    { # ----- Begin optimization group 7 -----
+      
+      VALUES (?Score) {
+        (8)
+      }
+      ?Page lns:hasEC\_Number ?Content . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,057	Current complexity: 2,331
+      FILTER (REGEX(?Content, "fikt", "i"))
+      BIND (concat("EC Number: ", ?Content) AS ?Matched) # Should be after ?Content
+      BIND (string-length(?Content) AS ?MatchedStringLength) # Should be after ?Content
+      ?Page rdf:type ?Type . # 	Collection size: 34,231	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 2,331.408649
+      ?Type rdfs:label ?TypeLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 2,331.595978
+      
+    } # ----- End optimization group 7 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 2,331.595978
+    
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 8 -----
+        
+        ?Page lns:hasFirstSubstance\_Name ?SubstanceName . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 1
+        
+      } # ----- End optimization group 8 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1
+      
+    }
+  }
+  UNION
+  {
+    
+    { # ----- Begin optimization group 9 -----
+      
+      VALUES (?Score) {
+        (7)
+      }
+      ?Page lns:hasProcess\_Number ?Content . # 	Collection size: 768	Predicate collection size: 768	Unique subjects: 768	Unique objects: 768	Current complexity: 768
+      FILTER (REGEX(?Content, "fikt", "i"))
+      BIND (concat("Process Number: ", ?Content) AS ?Matched) # Should be after ?Content
+      BIND (string-length(?Content) AS ?MatchedStringLength) # Should be after ?Content
+      ?Page rdf:type ?Type . # 	Collection size: 34,231	Predicate collection size: 34,231	Unique subjects: 34,225	Unique objects: 81	Current complexity: 768.134638
+      ?Type rdfs:label ?TypeLabel . # 	Collection size: 24,893	Predicate collection size: 24,893	Unique subjects: 24,891	Unique objects: 3,443	Current complexity: 768.196358
+      
+    } # ----- End optimization group 9 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 768.196358
+    
+    OPTIONAL
+    {
+      
+      { # ----- Begin optimization group 10 -----
+        
+        ?Page lns:hasFirstSubstance\_Name ?SubstanceName . # 	Collection size: 1,963	Predicate collection size: 1,963	Unique subjects: 1,963	Unique objects: 1,208	Current complexity: 1
+        
+      } # ----- End optimization group 10 -----
+      # ESTIMATED NUMBER OF ITERATIONS: 1
+      
+    }
+  }
+  BIND (COALESCE(?SubstanceName, ?Content) AS ?Name)
+  OPTIONAL
+  {
+    
+    { # ----- Begin optimization group 11 -----
+      
+      ?Page lns:hasFirstCAS\_Number ?CAS . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,208	Current complexity: 2,331
+      
+    } # ----- End optimization group 11 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 2,331
+    
+  }
+  OPTIONAL
+  {
+    
+    { # ----- Begin optimization group 12 -----
+      
+      ?Page lns:hasFirstEC\_Number ?EC . # 	Collection size: 2,331	Predicate collection size: 2,331	Unique subjects: 2,331	Unique objects: 1,057	Current complexity: 2,331
+      
+    } # ----- End optimization group 12 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 2,331
+    
+  }
+  FILTER (NOT EXISTS {
+  PREFIX lns: <lns:>
+    PREFIX rdf: <rdf:>
+    PREFIX rdfs: <rdfs:>
+    
+    { # ----- Begin optimization group 13 -----
+    
+    ?Type lns:searchable "false"^^<http://www.w3.org/2001/XMLSchema#boolean> . # 	Collection size: 1	Predicate collection size: 1	Unique subjects: 1	Unique objects: 1	Current complexity: 1
+    
+    } # ----- End optimization group 13 -----
+    # ESTIMATED NUMBER OF ITERATIONS: 1  
+  })
+}
+ORDER BY DESC(?Score) ASC(?Name) ASC(?CAS) ASC(?EC)
+LIMIT 200
+
+# NOTE: Optimization groups are evaluated one after another exactly in the given order.
+# If there are too many optimization groups consisting of a single statement pattern,
+# then one should try to relocate the following clauses by hand:
+# VALUES, BIND, OPTIONAL, property paths with '*' and/or '+' (the latter can be also surrounded with brackets).
+# Sub-SELECTs will always be evaluated first."	
