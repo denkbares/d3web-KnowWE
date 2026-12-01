@@ -54,7 +54,6 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Predicate;
@@ -192,7 +191,11 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 	 * accessed... It is NOT used to sync/lock reading and writing to the core, since that is already handled by the
 	 * core itself.
 	 */
-	private final ReadWriteLock coreUsageLock = new ReentrantReadWriteLock();
+	private final ReentrantReadWriteLock coreUsageLock = new ReentrantReadWriteLock();
+	/**
+	 * How long closing the core while the environment or the servlet shuts down waits for the running uses to end
+	 */
+	private long closeWaitMillis = TimeUnit.SECONDS.toMillis(30);
 	private SemanticCore semanticCore;
 
 	private boolean isShutdown = false;
@@ -1840,10 +1843,11 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 
 	/**
 	 * Tears this core down in the calling thread, as needed when the whole environment (or the servlet) is shutting
-	 * down.
+	 * down. It waits for the running uses of the core to end, but only for a limited time, see
+	 * {@link #awaitUsesBeforeClose()}.
 	 */
 	void closeNow() {
-		coreUsageLock.writeLock().lock();
+		boolean locked = awaitUsesBeforeClose();
 		try {
 			if (isShutdown()) return;
 			this.isShutdown = true;
@@ -1853,8 +1857,35 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 			cancelQueuedTasks(this.sparqlThreadPool.shutdownNow());
 		}
 		finally {
-			coreUsageLock.writeLock().unlock();
+			if (locked) coreUsageLock.writeLock().unlock();
 		}
+	}
+
+	/**
+	 * Waits until the running uses of this core have ended, at most {@link #closeWaitMillis}: the environment or the
+	 * servlet is shutting down, and a use that does not end (e.g. a query result that is never closed) must not hold
+	 * that up forever. The core is closed anyway then, and the uses still running fail.
+	 *
+	 * @return whether the uses have ended, i.e. the core is locked against new ones
+	 */
+	private boolean awaitUsesBeforeClose() {
+		try {
+			if (coreUsageLock.writeLock().tryLock(closeWaitMillis, TimeUnit.MILLISECONDS)) return true;
+			LOGGER.warn("Closing " + getName() + " although " + coreUsageLock.getReadLockCount()
+						+ " uses of it did not end within " + closeWaitMillis + " ms, they will fail");
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			LOGGER.warn("Closing " + getName() + " without waiting for its running uses, as the closing thread was interrupted");
+		}
+		return false;
+	}
+
+	/**
+	 * Sets how long closing the core while the environment shuts down waits for its running uses, for tests.
+	 */
+	void setCloseWaitMillis(long closeWaitMillis) {
+		this.closeWaitMillis = closeWaitMillis;
 	}
 
 	/**

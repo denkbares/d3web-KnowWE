@@ -102,6 +102,42 @@ public class Rdf2GoCoreShutdownTest {
 		}
 	}
 
+	@Test(timeout = 120000)
+	public void closingDoesNotWaitForeverForAUseThatDoesNotEnd() throws Exception {
+		Rdf2GoCore core = new Rdf2GoCore((Environment) null, "ShutdownWaitTest", "http://example.org/shutdown#", new RdfConfig());
+		core.setCloseWaitMillis(300);
+		CountDownLatch using = new CountDownLatch(1);
+		CountDownLatch released = new CountDownLatch(1);
+		// e.g. a query whose result is never closed
+		Thread user = daemon(() -> {
+			core.getUsageLock().lock();
+			try {
+				using.countDown();
+				released.await(TIMEOUT_SECONDS * 3, TimeUnit.SECONDS);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			finally {
+				core.getUsageLock().unlock();
+			}
+		});
+		user.start();
+		try {
+			assertTrue("the use did not start", using.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+
+			// the environment shuts down
+			Thread closing = daemon(core::closeNow);
+			closing.start();
+			closing.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
+			assertFalse("closing waits forever for a use that does not end", closing.isAlive());
+			assertTrue(core.isShutdown());
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
 	private static Thread daemon(Runnable runnable) {
 		Thread thread = new Thread(runnable);
 		thread.setDaemon(true);
