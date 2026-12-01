@@ -1,0 +1,2 @@
+PREFIX ex: <http://example.org/>
+SELECT ?i WHERE { ?i ex:sub ?a FILTER EXISTS { ?i ex:type ?t2 . FILTER (?t2 = ex:Wire) } }

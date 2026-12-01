@@ -1,0 +1,6 @@
+@prefix ex: <http://example.org/> .
+ex:w1 a ex:Wire ; ex:type ex:Wire ; ex:sub ex:a1 ; ex:n 1 .
+ex:w2 a ex:Wire ; ex:type ex:Wire ; ex:n 2 .
+ex:s1 a ex:Socket ; ex:type ex:Socket ; ex:sub ex:a1 ; ex:n 3 .
+ex:s2 a ex:Socket ; ex:type ex:Socket .
+ex:a1 a ex:Adapter ; ex:label "A" .

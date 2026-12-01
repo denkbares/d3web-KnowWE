@@ -417,6 +417,7 @@ Seite „TSM Checks“ (Taurok-Wiki) bzw. „Terminology Checks“ (Dev-Wiki) ha
 | synthetisch (4 Varianten) | 4,0 s | 11–12 s | 1,7 s |
 
   Ergebnisse aller Abfragen unverändert. Die KnowSEC-Übersichten enthalten kein MINUS, dort ändert sich nichts.
+  Gemessen mit Assertions, was nur RDF4J bremst (siehe Nachtrag 8).
 - **Für CBX trotzdem nicht einsetzbar:** Die Ontologie definiert `ssc:type rdfs:subPropertyOf rdf:type` und
   `ssc:subClassOf rdfs:subPropertyOf rdfs:subClassOf`. GraphDB leitet daraus `?x rdf:type ssc:Concept` ab, die
   RDF4J-Inferenzer (`RDFS_RDF4J*`, `RDFS_PLUS_RDF4J`) nicht. Der ConceptStore (`SSMSparqlConceptStore`, Basisabfrage
@@ -426,6 +427,53 @@ Seite „TSM Checks“ (Taurok-Wiki) bzw. „Terminology Checks“ (Dev-Wiki) ha
   14–15 s auf 11–13 s kürzer, weil danach der d3web-Compile die Dauer bestimmt.
 - **ConceptStore-Abfragen** (89 je Ontologie): unter GraphDB und RDF4J gleich schnell (0,3–0,4 s); auf von GraphDB
   inferierten Daten in einem reinen RDF4J-Store 0,44 s ohne, 0,31 s mit den Optimizern.
+
+## Nachtrag 01.12. (8): OWL-Horst ohne GraphDB, FILTER in EXISTS
+
+**`OWL_HORST_RDF4J_OPTIMIZED`** (und `OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS`): ein MemoryStore mit dem
+Profil der `*_RDF4J_OPTIMIZED`-Configs und einem eigenen Inferenzer in denkbares-SemanticCore,
+`inference/rules/`. `PieRuleSet` liest Regeldateien im `.pie`-Format von GraphDB; die beiden Dateien unter
+`src/main/resources/com/denkbares/semanticcore/inference/rules/` sind aus
+`builtin_Rules-horst-optimized-with-property-chains.pie` (denkbares-SemanticCore-Plugin-GraphDB) übernommen, plus
+Regel `rdf1` (jedes Prädikat ist `rdf:Property`), die GraphDB intern anwendet. `RuleEngine` wendet die Regeln
+vorwärts an (semi-naiv, eigene Indizes je Prädikat und Hilfskontext), `RuleSetInferencer` hängt das als Sail-Schicht
+vor den Store. Hinzufügen ist inkrementell, Entfernen rechnet die Hülle neu. Damit findet der ConceptStore auch ohne
+GraphDB alle Konzepte (Nachtrag 7). Vergleich mit GraphDB an den CBX-Wikis:
+`KnowWE-SSP/KnowWE-Plugin-CBX/documentation/ruleset-vergleich.md`. Tests: `RuleSetInferencerTest`.
+
+**FILTER mit äußerer Variable in (NOT) EXISTS.** Einziger Ergebnisunterschied danach war TSM-Check #8 im
+Taurok-Wiki: `FILTER NOT EXISTS { ?item ssc:subComponentOf/rdf:type ssc:Adapter . FILTER (?type = ssc:Wire) }`,
+`?type` außen gebunden. Der `CompareOptimizer` von RDF4J macht aus `?type = ssc:Wire` ein `sameTerm`, der
+`SameTermFilterOptimizer` ersetzt den Filter dann durch eine leere Menge, weil die Gruppe `?type` nicht bindet. SPARQL
+setzt bei EXISTS aber die Werte der äußeren Lösung ein. Neu im Profil: `ExistsAwareSameTermFilterOptimizer` lässt
+solche Filter innerhalb von EXISTS stehen, RDF4J wertet sie zur Laufzeit mit den äußeren Bindungen aus. Szenarien:
+`rdf4j-vs-graphdb-material/review-difftest/scen/exists/`.
+
+| Abfrageform | RDF4J | Profil | GraphDB |
+|---|---|---|---|
+| `FILTER (?x = <iri>)`, `sameTerm`, `IN` in (NOT) EXISTS, `?x` nur außen gebunden | Filter nie erfüllt | wie SPARQL | Filter ignoriert, also immer erfüllt |
+| `!=`, `>`, `bound()` in (NOT) EXISTS, Variable nur außen gebunden | wie SPARQL | wie SPARQL | wie SPARQL |
+
+TSM-Check #8: RDF4J 89 Zeilen, Profil und GraphDB 0. Alle 89 sind Wires unter Adaptern, deshalb stimmen Profil und
+GraphDB hier überein. Fände die Abfrage auch andere Typen unter Adaptern, ließe GraphDB sie fälschlich weg (Szenario
+`e01`: der Socket am Adapter). Test: `ScopeOptimizedConfigTest.notExistsSeesOuterVariableInFilter`.
+
+Upstream: Der Fehler steckt auch noch in RDF4J 5.3.2 und ist mit Issue
+[GH-6506](https://github.com/eclipse-rdf4j/rdf4j/issues/6506) / PR
+[#6520](https://github.com/eclipse-rdf4j/rdf4j/pull/6520) behoben, am 30.11.2026 in `main` gemergt (Milestone 6.2.0,
+noch in keinem Release; 6.2.0-M4 ist älter). Nach einem Update auf ein Release mit dem Fix kann
+`ExistsAwareSameTermFilterOptimizer` entfallen.
+
+**Assertions verfälschen Zeitvergleiche zulasten von RDF4J.** Sind Assertions an (Surefire schaltet sie ein, keine
+unserer POMs schaltet sie ab), hängt RDF4J hinter jeden Optimierer einen `ParentReferenceChecker`, der den
+Abfragebaum per Java-Serialisierung kopiert; unsere Factory übernimmt diese Liste. GraphDB merkt davon nichts.
+Gemessen am Taurok-Wiki mit `OWL_HORST_RDF4J_OPTIMIZED`, mit / ohne Assertions: alle `%%Sparql` 0,91–0,97 / 0,76 s,
+ConceptStore-Aufbau je Variante 9,6–10,8 / 1,1–1,6 s; GraphDB 1,64–1,71 / 1,68 s und 1,8–2,7 / 1,9–2,7 s.
+- **Mit Assertions** liefen alle Messungen über `RulesetDumpTest`: die Zahlen von Nachtrag 7 (Taurok 0,63 s, synthetisch
+  1,7 s) und die Zeiten in `KnowWE-Plugin-CBX/documentation/ruleset-vergleich.md` vom 23.11. RDF4J ist dort also eher
+  zu langsam dargestellt; die Commit-Zeiten betrifft es kaum (kein Abfrage-Optimierer im Commit).
+- **Ohne Assertions:** `bench-harness`, `review-difftest`, der Wiki-Benchmark über Tomcat (`start-bench-wiki.sh`) und
+  Albrechts Turm-Aufzeichnungen (JVM-Argumente in der JFR: nur `-Xmx25g` und der Debugger `-agentlib:jdwp`).
 
 ## Nebenbefunde
 

@@ -1,0 +1,2 @@
+PREFIX ex: <http://example.org/>
+SELECT ?i ?n WHERE { ?i ex:n ?n FILTER NOT EXISTS { ?i ex:sub ?a . FILTER (?n > 2) } }
