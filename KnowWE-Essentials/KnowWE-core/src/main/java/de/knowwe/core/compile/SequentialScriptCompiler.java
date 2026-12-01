@@ -140,12 +140,18 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 	 * @param script  the script to execute in parallel
 	 */
 	public void runInParallel(Section<?> section, ParallelScript script) {
+		CompileScriptWatchdog watchdog = compiler.getCompilerManager().getScriptWatchdog();
 		this.futures.add(threadPool.submit(() -> {
+			CompileScriptWatchdog.Slot slot = watchdog.slot();
+			slot.started(() -> CompileScriptWatchdog.describe(compiler, "parallel part", section, script));
 			try {
 				script.run();
 			}
 			catch (CompilerMessage e) {
 				Messages.storeMessages(this.compiler, section, ParallelScript.class, e.getMessages());
+			}
+			finally {
+				slot.ended();
 			}
 		}));
 	}
@@ -235,6 +241,9 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 	@Override
 	public void compile() {
 		KnowWEUtils.getEventManager(compiler).fireEvent(new ScriptCompilerCompilePhaseStartEvent<>(this));
+		// all scripts run in this thread
+		CompileScriptWatchdog.Slot slot = compiler.getCompilerManager().getScriptWatchdog().slot();
+		phase = "compile";
 		Priority lastPriority = Priority.INIT;
 		while (hasNext()) {
 			// get next script and section, and update the current compile priority, if required
@@ -247,6 +256,7 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 
 			Section<Type> section = pair.getA();
 			CompileScript<C, Type> script = pair.getB();
+			slot.started(pair);
 			try {
 				script.compile(compiler, section);
 			}
@@ -258,6 +268,9 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 				Messages.storeMessage(compiler, section, script.getClass(), Messages.error(msg));
 				LOGGER.error(msg, e);
 			}
+			finally {
+				slot.ended();
+			}
 		}
 		awaitParallelScripts();
 		compiler.getCompilerManager().setCurrentCompilePriority(compiler, Priority.DONE);
@@ -266,10 +279,14 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 	@Override
 	public void destroy() {
 		KnowWEUtils.getEventManager(compiler).fireEvent(new ScriptCompilerDestroyPhaseStartEvent<>(this));
+		// all scripts run in this thread
+		CompileScriptWatchdog.Slot slot = compiler.getCompilerManager().getScriptWatchdog().slot();
+		phase = "destroy";
 		while (hasNext()) {
 			CompilePair pair = next();
 			CompileScript<C, Type> destroyScript = pair.getB();
 			if (destroyScript instanceof DestroyScript) {
+				slot.started(pair);
 				try {
 					//noinspection unchecked
 					((DestroyScript<C, Type>) destroyScript).destroy(compiler, pair.getA());
@@ -277,6 +294,9 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 				catch (Throwable e) {
 					String msg = "Unexpected internal exception while destroying with script " + destroyScript;
 					LOGGER.error(msg, e);
+				}
+				finally {
+					slot.ended();
 				}
 			}
 		}
@@ -291,10 +311,20 @@ public class SequentialScriptCompiler<C extends Compiler> implements ScriptCompi
 		void run() throws CompilerMessage;
 	}
 
-	private class CompilePair extends Pair<Section<Type>, CompileScript<C, Type>> {
+	/**
+	 * whether the scripts are compiled or destroyed, for the description of a script that takes long
+	 */
+	private volatile String phase = "compile";
+
+	private class CompilePair extends Pair<Section<Type>, CompileScript<C, Type>> implements CompileScriptWatchdog.Watched {
 
 		public CompilePair(Section<Type> a, CompileScript<C, Type> b) {
 			super(a, b);
+		}
+
+		@Override
+		public String describe() {
+			return CompileScriptWatchdog.describe(compiler, phase, getA(), getB());
 		}
 	}
 

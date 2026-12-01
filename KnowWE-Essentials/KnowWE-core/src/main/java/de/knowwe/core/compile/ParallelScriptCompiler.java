@@ -221,6 +221,8 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 		if (this.threadPool != null) {
 			threadPool.shutdown();
 			try {
+				// no time limit: going on while a script still runs would break the order of the priorities; a script
+				// that takes long is reported by the CompileScriptWatchdog of the compiler manager
 				threadPool.awaitTermination(Long.MAX_VALUE, TimeUnit.MILLISECONDS);
 			}
 			catch (InterruptedException e) {
@@ -244,6 +246,7 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 	@Override
 	public void compile() {
 		KnowWEUtils.getEventManager(compiler).fireEvent(new ScriptCompilerCompilePhaseStartEvent<>(this));
+		CompileScriptWatchdog watchdog = compiler.getCompilerManager().getScriptWatchdog();
 		Priority lastPriority = Priority.INIT;
 		while (true) {
 			// get next script and section, and update the current compile priority, if required
@@ -264,6 +267,8 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 			threadPool.execute(() -> {
 				Section<Type> section = pair.getA();
 				CompileScript<C, Type> script = pair.getB();
+				CompileScriptWatchdog.Slot slot = watchdog.slot();
+				slot.started(pair);
 				try {
 					script.compile(compiler, section);
 				}
@@ -276,6 +281,9 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 							+ e.getClass().getSimpleName() + ": " + e.getMessage();
 					Messages.storeMessage(compiler, section, ParallelScriptCompiler.class, Messages.error(msg));
 					LOGGER.error(msg, e);
+				}
+				finally {
+					slot.ended();
 				}
 			});
 		}
@@ -302,11 +310,14 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 	@SuppressWarnings("unchecked")
 	public void destroy() {
 		KnowWEUtils.getEventManager(compiler).fireEvent(new ScriptCompilerDestroyPhaseStartEvent<>(this));
+		CompileScriptWatchdog watchdog = compiler.getCompilerManager().getScriptWatchdog();
 		while (true) {
 			CompilePair pair = next();
 			if (pair == null) break;
 			if (pair.getB() instanceof DestroyScript) {
 				threadPool.execute(() -> {
+					CompileScriptWatchdog.Slot slot = watchdog.slot();
+					slot.started(pair);
 					try {
 						((DestroyScript<C, Type>) pair.getB()).destroy(compiler, pair.getA());
 					}
@@ -315,15 +326,23 @@ public class ParallelScriptCompiler<C extends Compiler> implements ScriptCompile
 								+ pair.getB();
 						LOGGER.error(msg, e);
 					}
+					finally {
+						slot.ended();
+					}
 				});
 			}
 		}
 	}
 
-	private class CompilePair extends Pair<Section<Type>, CompileScript<C, Type>> {
+	private class CompilePair extends Pair<Section<Type>, CompileScript<C, Type>> implements CompileScriptWatchdog.Watched {
 
 		public CompilePair(Section<Type> a, CompileScript<C, Type> b) {
 			super(a, b);
+		}
+
+		@Override
+		public String describe() {
+			return CompileScriptWatchdog.describe(compiler, step.name(), getA(), getB());
 		}
 	}
 

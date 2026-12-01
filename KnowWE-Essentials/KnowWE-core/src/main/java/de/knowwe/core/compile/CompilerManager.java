@@ -16,6 +16,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -28,16 +29,11 @@ import org.slf4j.LoggerFactory;
 import com.denkbares.collections.CountingSet;
 import com.denkbares.collections.PriorityList;
 import com.denkbares.collections.PriorityList.Group;
-import com.denkbares.events.EventManager;
 import com.denkbares.strings.NumberAwareComparator;
 import com.denkbares.strings.Strings;
 import com.denkbares.utils.Stopwatch;
 import de.knowwe.core.ArticleManager;
-import java.util.concurrent.TimeUnit;
-import de.knowwe.core.kdom.AbstractType;
-import de.knowwe.core.Environment;
 import de.knowwe.core.kdom.RootType;
-import de.knowwe.core.kdom.Type;
 import de.knowwe.core.kdom.parsing.Section;
 import de.knowwe.core.report.Messages;
 import de.knowwe.core.utils.KnowWEUtils;
@@ -85,6 +81,10 @@ public class CompilerManager {
 	private int compilationBlockers = 0;
 	private final Set<String> currentlyCompiledArticles = Collections.newSetFromMap(new ConcurrentHashMap<>());
 	private final Map<Compiler, Priority> currentlyCompiledPriority = new ConcurrentHashMap<>();
+	/**
+	 * reports the compile scripts that take long, as the script compilers wait for them without a time limit
+	 */
+	private final CompileScriptWatchdog scriptWatchdog = new CompileScriptWatchdog();
 	private final Set<Compiler> awaitedCompilers = new CountingSet<>();
 	private static final AtomicLong compileThreadNumber = new AtomicLong(1);
 	private static final Set<Thread> compileThreads = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
@@ -198,6 +198,7 @@ public class CompilerManager {
 		LOGGER.info("Shutting down KnowWE compilers.");
 		new ArrayList<>(compilerCache).forEach(this::removeCompiler);
 		compilationLocals.clear();
+		scriptWatchdog.shutdown();
 		threadPool.shutdownNow();
 		try {
 			if (!threadPool.awaitTermination(10, TimeUnit.SECONDS)) {
@@ -457,6 +458,13 @@ public class CompilerManager {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The watchdog the script compilers mark their running scripts in, to report the ones that take long.
+	 */
+	CompileScriptWatchdog getScriptWatchdog() {
+		return scriptWatchdog;
 	}
 
 	public void setCurrentCompilePriority(@NotNull Compiler compiler, @NotNull Priority priority) {

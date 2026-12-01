@@ -29,6 +29,7 @@ import de.knowwe.core.compile.CompilerManager;
 import de.knowwe.core.kdom.AbstractType;
 import de.knowwe.core.kdom.Article;
 import de.knowwe.core.kdom.RootType;
+import de.knowwe.core.kdom.Type;
 import de.knowwe.core.kdom.basicType.AttachmentCompileType;
 import de.knowwe.core.kdom.parsing.Parser;
 import de.knowwe.core.kdom.parsing.Section;
@@ -62,6 +63,18 @@ public final class ArticleLifecycleFixture extends ExternalResource {
 	private RootType root;
 	private final Set<Section<?>> parsedRoots = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 	private final List<EventListener> listeners = new ArrayList<>();
+	private final List<Type> additionalTypes;
+
+	public ArticleLifecycleFixture() {
+		this(new Type[0]);
+	}
+
+	/**
+	 * Creates the fixture with types that are tried before the line types of the fixture, e.g. to add compile scripts.
+	 */
+	public ArticleLifecycleFixture(Type... additionalTypes) {
+		this.additionalTypes = List.of(additionalTypes);
+	}
 
 	@Override
 	protected void before() throws Exception {
@@ -81,6 +94,9 @@ public final class ArticleLifecycleFixture extends ExternalResource {
 		root.addChildType(1, new Line());
 		alternativeLine = new AlternativeLine();
 		root.addChildType(2, alternativeLine);
+		for (int i = 0; i < additionalTypes.size(); i++) {
+			root.addChildType(-1 - i, additionalTypes.get(i));
+		}
 		Environment[] bound = new Environment[1];
 		WikiConnector connector = (WikiConnector) Proxy.newProxyInstance(WikiConnector.class.getClassLoader(),
 				new Class<?>[] { WikiConnector.class }, (proxy, method, args) -> switch (method.getName()) {
