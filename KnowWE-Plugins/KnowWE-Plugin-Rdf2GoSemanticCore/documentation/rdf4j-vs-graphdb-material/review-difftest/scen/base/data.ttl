@@ -1,0 +1,8 @@
+@prefix ex: <http://example.org/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:p1 a ex:Process ; rdfs:label "P1" ; ex:number 2 ; ex:hasSession ex:s1 ; ex:q 1 .
+ex:p2 a ex:Process ; rdfs:label "P2" ; ex:number 1 ; ex:hasSession ex:s2 ; ex:q 2 .
+ex:p3 a ex:Process ; rdfs:label "P3" ; ex:hasSession ex:s3 .
+ex:s1 ex:hasFact ex:f1 . ex:f1 ex:value "Läuft" .
+ex:s2 ex:hasFact ex:f2 . ex:f2 ex:value "Geplant" .
+ex:c1 ex:c 1 .

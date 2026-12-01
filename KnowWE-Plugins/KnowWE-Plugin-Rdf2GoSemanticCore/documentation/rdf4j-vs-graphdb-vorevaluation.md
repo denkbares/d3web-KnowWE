@@ -260,7 +260,8 @@ Von den 12 s entfallen rund 4,5 s auf die sechs Übersichten und 6,4 s auf die n
 
 - **Ergebnisse:** Die Pfad-Statistik ändert nur die Join-Reihenfolge, nie Ergebnisse. Die beiden anderen Bausteine
   ändern Ergebnisse nur dort, wo strenges SPARQL und GraphDB auseinanderliegen: Ausdrücke in einer Gruppe sehen
-  außen gebundene Variablen, und ein BIND vor seinen Eingaben wird hinter sie gesetzt. Sie nähern RDF4J also an
+  außen gebundene Variablen (gilt nur für einen Teil der BINDs und nicht für FILTER, siehe Nachtrag 5), und ein BIND
+  vor seinen Eingaben wird hinter sie gesetzt. Sie nähern RDF4J also an
   GraphDB an, gegen das alle bestehenden Abfragen geschrieben und getestet sind. Schutzregeln: Eine Gruppe, deren BIND
   eine außen gebundene Variable setzt, behält ihren Scope; ein BIND, dessen Ziel in der Gruppe anderweitig gebunden
   wird, bleibt stehen. Geprüft wurden 85 Abfragen plus 3 Übersichts-Varianten wertgenau gegen GraphDB und die Tests
@@ -270,6 +271,63 @@ Von den 12 s entfallen rund 4,5 s auf die sechs Übersichten und 6,4 s auf die n
   langsamer sein. Gemessen: nur die alte Such-Abfrage, 4,7 → 5–6,6 s; alle anderen gleich oder schneller.
 - **Absicherung:** Das Profil ist opt-in (`@ruleset`); `%%SparqlBenchmark` misst alle Abfragen eines Wikis, und der
   Harness `optimizer-prototyp/Compare.java` vergleicht Ergebnisse wertgenau gegen GraphDB.
+
+## Nachtrag 01.12. (5): Review der Optimizer, Korrekturen, was zu GraphDB fehlt
+
+Review der drei Bausteine mit einem Differenztest: `rdf4j-vs-graphdb-material/review-difftest/` (`run.sh`, Szenarien
+unter `scen/`). 35 gezielt gebaute Abfragen laufen gegen RDF4J, `RDF_RDF4J_OPTIMIZED` und GraphDB. Neun davon laufen
+auf zwei Datenformen (`flipA`: wenige äußere Zeilen, `flipB`: 1.500 äußere Zeilen), bei denen RDF4J die Joins
+verschieden anordnet. Dazu kommt der Vergleich der Algebra-Bäume aller 89 Wiki-Abfragen vor und nach den Korrekturen.
+
+**Korrigiert** (denkbares-SemanticCore, Tests in `ScopeOptimizedConfigTest`):
+
+- **MINUS mit äußerer Variable.** `ScopeChangeRemover` nahm jeder Gruppe ohne BIND den Scope. Liest die rechte Seite
+  eines MINUS eine Variable, die nur außerhalb gebunden ist, zieht RDF4J mit den äußeren Bindungen nur die Treffer zu
+  diesem Wert ab, ohne sie alle. Welches von beiden passiert, entschied die Join-Reihenfolge, also die Datenmenge
+  (`flipA`: p2, p3; `flipB`: p3). Jetzt behält die Gruppe ihren Scope und das MINUS bekommt einen eigenen leeren
+  BIND-Knoten mit Scope, den RDF4J immer zuerst auswertet. Ergebnis ist für alle Datenformen das von striktem SPARQL.
+  Ein MINUS, das nur Variablen seiner eigenen Gruppe nutzt, ist nicht betroffen und verliert den Scope wie bisher.
+- **`UnboundBindRelocator` überschrieb gebundene Ziele.** Die Prüfung kannte nur Tripelmuster, BINDs und
+  Unterabfragen. Bindet `VALUES` das Ziel in derselben Gruppe oder ein Muster außerhalb (z. B. die linke Seite eines
+  OPTIONAL), bleibt das BIND jetzt stehen.
+- **FILTER auf ein verschobenes BIND.** Das BIND landete oberhalb der FILTER seiner Gruppe, ein FILTER darauf sah die
+  Variable ungebunden und lieferte nichts. Jetzt steht es unter den abschließenden FILTERn.
+
+**Kein Einfluss auf die vorhandenen Abfragen:** 85 der 89 Wiki-Abfragen ergeben nach den beiden Optimizern denselben
+Baum wie vorher. Bei den übrigen vier (Benchmark-Varianten der Prozessübersicht) und bei den sechs Übersichten in der
+Prod-Form (vor `10bf62574`) tauschen nur FILTER und verschobenes BIND die Plätze; der fertige Plan nach der
+Standard-Pipeline ist identisch. Die Laufzeiten wurden nicht neu gemessen (das skalierte Bench-Wiki lag in `/tmp`).
+
+**Was zu GraphDB weiterhin fehlt** (jeweils gleiches Ergebnis wie RDF4J ohne Profil):
+
+| Abfrageform | RDF4J, auch optimiert | GraphDB |
+|---|---|---|
+| FILTER, `bound()`, (NOT) EXISTS in einer Gruppe mit äußerer Variable | sieht sie nicht (RDF4J beschränkt die Bindungen eines FILTER auf seine Gruppe) | sieht sie |
+| BIND im UNION-Zweig mit äußerer Variable | ungebunden | gebunden |
+| BIND mit äußerer Variable in einer Gruppe mit weiteren Mustern und FILTER | je nach Datenmenge gebunden oder nicht | gebunden |
+| BIND vor einem OPTIONAL, das seine Eingabe bindet | ungebunden | uneinheitlich (fällt auf das RDF4J-Modell zurück, Werte in falschen Zeilen) |
+| MINUS mit äußerer Variable | zieht alle Treffer ab | zieht nur die Treffer zum äußeren Wert ab |
+| Unterabfrage mit LIMIT in einem UNION-Zweig | LIMIT gilt global | LIMIT gilt je äußerer Zeile |
+
+Die dritte Zeile ist die einzige Form, in der das Profil im Test noch von der Datenmenge abhängt. Die vorhandenen
+Abfragen nutzen keine dieser Formen (wertgenauer Vergleich in Nachtrag 4).
+
+**RDF4J ohne Profil ist an mehr Stellen datenabhängig.** Ein OPTIONAL in einer Gruppe, das eine auch außen gebundene
+Variable bindet, verliert im Hash-Join die Zeilen ohne Treffer, je nach Join-Reihenfolge; das Profil liefert stabil
+das SPARQL-Ergebnis. MINUS mit Mustern dahinter ist ohne Profil ebenfalls datenabhängig. Ursache: RDF4J isoliert eine
+Gruppe mit Scope nur, wenn sie im Join zuerst oder zuletzt steht, und der Scope einer Gruppe, die ein reiner Join ist
+oder deren FILTER verschoben wird, geht verloren.
+
+**Potenzial für die Übersichten (nicht umgesetzt).** Im Plan der Prozessübersicht
+(`graphdb-plans/32-Prozess_bersicht.rdf4j-optimized-plan.txt.gz`) entfallen rund 1,0 von 1,6 s (mit Zeitmessung) auf
+den Stoff-Block: Er beginnt je Prozess bei allen 1.963 Stoffen (347.900 Zeilen) statt bei `?Process
+lns:hasFirstEC_Number ?EC_tmp`. Grund: Der Join-Planer von RDF4J plant Join-Argumente mit BIND und Unterabfragen
+mit den Bindungen vom Eingang des Joins (`QueryJoinOptimizer.optimizePriorityJoin`), als würden sie für sich
+ausgewertet. Ohne Scope bekommen sie zur Laufzeit aber die Bindungen der Argumente vor ihnen, hier `?Process`. Ein
+zweiter Planungslauf, der das Innere solcher Argumente mit diesen Bindungen neu ordnet, würde die Reihenfolge nur
+innerhalb von Joins ändern, also keine Ergebnisse. Erwartung: Übersichten etwa im Bereich von GraphDB; zu messen.
+Kleiner: `PathAwareEvaluationStatistics` greift nur, wenn der Pfad direkt Join-Argument ist, nicht in einem
+UNION-Zweig oder OPTIONAL.
 
 ## Nebenbefunde
 

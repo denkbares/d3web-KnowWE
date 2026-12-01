@@ -1,0 +1,3 @@
+PREFIX ex: <http://example.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?p ?label WHERE { ?p a ex:Process . { ?p rdfs:label ?label . { SELECT ?p WHERE { ?p ex:number ?n } ORDER BY DESC(?n) LIMIT 1 } } }

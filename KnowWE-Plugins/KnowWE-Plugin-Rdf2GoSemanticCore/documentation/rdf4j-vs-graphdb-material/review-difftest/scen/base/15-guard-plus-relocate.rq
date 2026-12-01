@@ -1,0 +1,3 @@
+PREFIX ex: <http://example.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?p ?x ?name WHERE { ?p ex:number ?x . { ?p ex:hasSession ?s . BIND(1 AS ?x) BIND(?lbl AS ?name) ?p rdfs:label ?lbl } }

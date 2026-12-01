@@ -1,0 +1,3 @@
+PREFIX ex: <http://example.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?s (COUNT(?f) AS ?count) (?count * 2 AS ?double) WHERE { ?s ex:hasFact ?f } GROUP BY ?s HAVING (COUNT(?f) > 0)
