@@ -1,0 +1,28 @@
+PREFIX lns: <http://localhost:8095/KnowWE/Wiki.jsp?page=>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT DISTINCT ?Page ?TypeLabel ?Name ?CAS ?EC ?Score ?Matched ?MatchedStringLength WHERE {
+	VALUES (?Property ?Score ?Prefix) {
+		(lns:hasSubstance_Name 10 "Substance Name: ")
+		(lns:hasGroup_Name 9 "Group Name: ")
+		(lns:hasCAS_Number 8 "CAS Number: ")
+		(lns:hasEC_Number 8 "EC Number: ")
+		(lns:hasProcess_Number 7 "Process Number: ")
+	}
+	?Page ?Property ?Content .
+	FILTER (REGEX(?Content, "fikt", "i")) .
+	?Page rdf:type ?Type .
+	?Type rdfs:label ?TypeLabel .
+	FILTER NOT EXISTS { ?Type lns:searchable false }
+	BIND (STRLEN(?Content) AS ?MatchedStringLength)
+	BIND (CONCAT(?Prefix, ?Content) AS ?Matched)
+	OPTIONAL { ?Page lns:hasFirstSubstance_Name ?SubstanceName }
+	BIND (COALESCE(?SubstanceName, ?Content) AS ?Name) .
+	OPTIONAL { ?Page lns:hasFirstCAS_Number ?CAS }
+	OPTIONAL { ?Page lns:hasFirstEC_Number ?EC } .
+}
+ORDER BY DESC(?Score) ?Name ?CAS ?EC
+LIMIT 200

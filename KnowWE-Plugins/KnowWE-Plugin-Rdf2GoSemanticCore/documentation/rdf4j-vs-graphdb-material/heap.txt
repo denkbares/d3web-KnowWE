@@ -1,0 +1,7 @@
+RDF_GRAPHDB heap_used_after_gc_kb=487579 rss_kb=2855876
+RDFSPLUS_OPTIMIZED heap_used_after_gc_kb=used 470609K rss_kb=2848420
+OWL_HORST_OPTIMIZED heap_used_after_gc_kb=used 534379K rss_kb=3159392
+RDFS_OPTIMIZED heap_used_after_gc_kb=used 505913K rss_kb=4132332
+RDF_SESAME heap_used_after_gc_kb=used 356898K rss_kb=2403024
+RDFS_SESAME heap_used_after_gc_kb=used 493468K rss_kb=2877140
+RDF_FS_SESAME heap_used_after_gc_kb=used 385456K rss_kb=1823596

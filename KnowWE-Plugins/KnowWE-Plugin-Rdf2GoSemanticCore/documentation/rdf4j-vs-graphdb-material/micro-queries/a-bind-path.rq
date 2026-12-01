@@ -1,0 +1,7 @@
+PREFIX lns: <http://localhost:8095/KnowWE/Wiki.jsp?page=>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT ?Process ?Status WHERE { ?Process a lns:RMOA . ?Process lns:hasSession ?Session .
+{ ?Session lns:hasFact ?F1 . ?F1 lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" . ?F1 lns:hasValue "Läuft" . BIND("Läuft" AS ?Status) } UNION { ?Session lns:hasFact ?F2 . ?F2 lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" . ?F2 lns:hasValue "Geplant" . BIND("Geplant" AS ?Status) } UNION { ?Session lns:hasFact ?F3 . ?F3 lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" . ?F3 lns:hasValue "Abgeschlossen" . BIND("Abgeschlossen" AS ?Status) } UNION { ?Session lns:hasFact ?F4 . ?F4 lns:hasTerminologyObject/rdfs:label "RMOA_Aktueller Verfahrensstatus" . ?F4 lns:hasValue "Depriorisiert" . BIND("Depriorisiert" AS ?Status) }
+}
