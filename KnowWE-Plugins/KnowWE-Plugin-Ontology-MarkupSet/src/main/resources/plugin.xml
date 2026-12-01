@@ -720,4 +720,21 @@
 		<parameter id="scope" value="Sparql" />
 	</extension>
 
+	<extension plugin-id="KnowWEExtensionPoints" point-id="Action" id="SparqlExplainAction">
+		<parameter id="class" value="de.knowwe.ontology.sparql.explain.SparqlExplainAction" />
+		<parameter id="name" value="SparqlExplainAction" />
+		<parameter id="description" value="Analyzes the performance of the query of a sparql markup: execution profile as text, svg or dot." />
+		<parameter id="version" value="1.0" />
+		<parameter id="priority" value="5" />
+	</extension>
+
+	<extension plugin-id="KnowWEExtensionPoints" point-id="ToolProvider" id="SparqlExplainToolProvider">
+		<parameter id="class" value="de.knowwe.ontology.sparql.explain.SparqlExplainToolProvider" />
+		<parameter id="name" value="SparqlExplainToolProvider" />
+		<parameter id="description" value="Offers admins to analyze the performance of the query of a sparql markup (text, graph, dot file)." />
+		<parameter id="version" value="1.0" />
+		<parameter id="priority" value="6" />
+		<parameter id="scope" value="Sparql" />
+	</extension>
+
 </plugin>
