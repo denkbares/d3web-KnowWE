@@ -1899,20 +1899,46 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 		runInThread(runnable, threadPool);
 	}
 
-	private static void runInThread(Runnable runnable, ThreadPoolExecutor threadPoolExecutor) {
+	static void runInThread(Runnable runnable, ThreadPoolExecutor threadPoolExecutor) {
 		PriorityTask future = new PriorityTask(runnable, 0);
 		threadPoolExecutor.execute(future);
 		try {
-			future.get();
-		}
-		catch (InterruptedException e) {
-			LOGGER.error("Waiting was interrupted", e);
+			awaitTask(future);
 		}
 		catch (ExecutionException e) {
 			throw new RuntimeException(e);
 		}
 		catch (CancellationException e) {
 			throw new IllegalStateException(CANCELLED_AT_SHUTDOWN, e);
+		}
+	}
+
+	/**
+	 * Waits until the task has ended, also if the waiting thread is interrupted meanwhile; the interrupt is kept for
+	 * the caller. The task goes on regardless of the interrupt, so returning early would make the caller take the task
+	 * as done although it is still running: e.g. a commit would let the queries waiting for it go on, and clear the
+	 * result cache, before its statements are in the repository, and a query started then would cache the state
+	 * without them. The tasks are short and local, or limited by their own timeout, like the queries of compile
+	 * threads.
+	 *
+	 * @throws ExecutionException    if the task failed
+	 * @throws CancellationException if the task was cancelled, e.g. because the core was shut down before it ran
+	 */
+	private static void awaitTask(Future<?> task) throws ExecutionException {
+		boolean interrupted = false;
+		try {
+			while (true) {
+				try {
+					task.get();
+					return;
+				}
+				catch (InterruptedException e) {
+					interrupted = true;
+				}
+			}
+		}
+		finally {
+			if (interrupted) Thread.currentThread().interrupt();
 		}
 	}
 
@@ -1928,10 +1954,7 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 		}, 0);
 		threadPool.execute(future);
 		try {
-			future.get();
-		}
-		catch (InterruptedException e) {
-			LOGGER.error("Waiting was interrupted", e);
+			awaitTask(future);
 		}
 		catch (ExecutionException e) {
 			throw new IOException(e);
