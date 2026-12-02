@@ -33,11 +33,17 @@ import static de.knowwe.core.Attributes.*;
 /**
  * A tool causing the given action being called asynchronously passing the given section id, waits for action completion
  * and triggers a page reload.
+ * <p>
+ * Besides the JavaScript for the browser, the tool keeps the action and its parameters, so server-side callers (e.g.
+ * agents operating the tool menu) can run the same action with the same parameters.
  *
  * @author Jochen Reutelshoefer (denkbares GmbH)
  * @created 24.03.16.
  */
 public class AsynchronousActionTool extends DefaultTool {
+
+	private final Class<? extends Action> action;
+	private final Map<String, String> actionParameters;
 
 	public AsynchronousActionTool(Icon icon, String title, String description, Class<? extends Action> action, Section<?> section) {
 		this(icon, title, description, action, section, Collections.emptyMap());
@@ -47,12 +53,16 @@ public class AsynchronousActionTool extends DefaultTool {
 		super(icon, title, description,
 				buildJsAction(action, section, params),
 				Tool.ActionType.ONCLICK, null);
+		this.action = action;
+		this.actionParameters = createParameters(section, params);
 	}
 
 	public AsynchronousActionTool(Icon icon, String title, String description, Class<? extends Action> action, Section<?> section, Map<String, String> params, String category) {
 		super(icon, title, description,
 				buildJsAction(action, section, params),
 				Tool.ActionType.ONCLICK, category);
+		this.action = action;
+		this.actionParameters = createParameters(section, params);
 	}
 
 	public AsynchronousActionTool(Icon icon, String title, String description, Class<? extends Action> action, Section<?> section, String redirectPage) {
@@ -64,6 +74,22 @@ public class AsynchronousActionTool extends DefaultTool {
 				buildJsAction(action, section, "window.location='Wiki.jsp?page=" + redirectPage + "'",
 						Collections.singletonMap(REDIRECT_PAGE, redirectPage)),
 				Tool.ActionType.ONCLICK, category);
+		this.action = action;
+		this.actionParameters = createParameters(section, Collections.singletonMap(REDIRECT_PAGE, redirectPage));
+	}
+
+	/**
+	 * The action this tool calls.
+	 */
+	public Class<? extends Action> getActionClass() {
+		return action;
+	}
+
+	/**
+	 * The parameters the action is called with, including the section id and the article title.
+	 */
+	public Map<String, String> getActionParameters() {
+		return actionParameters;
 	}
 
 	public static String buildJsAction(Class<? extends Action> action, Section<?> section, Map<String, String> params) {
@@ -79,11 +105,16 @@ public class AsynchronousActionTool extends DefaultTool {
 				"error: function(xhr) {KNOWWE.notification.error_jqXHR(xhr);KNOWWE.editCommons.hideAjaxLoader();} })";
 	}
 
-	private static String createData(Section<?> section, Map<String, String> params) {
+	private static Map<String, String> createParameters(Section<?> section, Map<String, String> params) {
 		// expand the parameters by section id and article name
-		params = new HashMap<>(params);
-		params.put(SECTION_ID, section.getID());
-		params.put(TITLE, section.getTitle());
+		Map<String, String> parameters = new HashMap<>(params);
+		parameters.put(SECTION_ID, section.getID());
+		parameters.put(TITLE, section.getTitle());
+		return Collections.unmodifiableMap(parameters);
+	}
+
+	private static String createData(Section<?> section, Map<String, String> params) {
+		params = createParameters(section, params);
 
 		// we create the JSON manually, because we need single quotes
 		StringBuilder builder = new StringBuilder(256);
