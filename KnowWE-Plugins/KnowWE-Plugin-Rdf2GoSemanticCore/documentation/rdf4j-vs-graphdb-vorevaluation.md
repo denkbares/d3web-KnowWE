@@ -437,8 +437,9 @@ Profil der `*_RDF4J_OPTIMIZED`-Configs und einem eigenen Inferenzer in denkbares
 `builtin_Rules-horst-optimized-with-property-chains.pie` (denkbares-SemanticCore-Plugin-GraphDB) übernommen, plus
 Regel `rdf1` (jedes Prädikat ist `rdf:Property`), die GraphDB intern anwendet. `RuleEngine` wendet die Regeln
 vorwärts an (semi-naiv, eigene Indizes je Prädikat und Hilfskontext), `RuleSetInferencer` hängt das als Sail-Schicht
-vor den Store. Hinzufügen ist inkrementell, Entfernen rechnet die Hülle neu. Damit findet der ConceptStore auch ohne
-GraphDB alle Konzepte (Nachtrag 7). Vergleich mit GraphDB an den CBX-Wikis:
+vor den Store. Hinzufügen und Entfernen sind inkrementell, Entfernen per Delete and Rederive (Beschreibung, Fallen
+und Tests: `denkbares-Commons/denkbares-SemanticCore/documentation/regel-engine.md`). Damit findet der ConceptStore auch
+ohne GraphDB alle Konzepte (Nachtrag 7). Vergleich mit GraphDB an den CBX-Wikis:
 `KnowWE-SSP/KnowWE-Plugin-CBX/documentation/ruleset-vergleich.md`. Tests: `RuleSetInferencerTest`.
 
 **FILTER mit äußerer Variable in (NOT) EXISTS.** Einziger Ergebnisunterschied danach war TSM-Check #8 im
