@@ -1,0 +1,13 @@
+config	RDF_GRAPHDB
+assertions	false
+load_ms	3485
+explicit	265339
+statements	265339
+heap_mb	292
+queries_ms	3345
+page_statements	37
+remove_few_ms	23,32
+add_few_ms	24,04
+remove_page_ms	24,50
+add_page_ms	25,50
+statements_after_changes	265339

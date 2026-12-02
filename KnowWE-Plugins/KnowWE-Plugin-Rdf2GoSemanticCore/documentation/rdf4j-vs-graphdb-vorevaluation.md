@@ -598,6 +598,52 @@ und wieder hinzufügen (je ein Commit, Median aus 5).
   - Optimizer und Regel-Engine sind eigener Code auf Interna von RDF4J 4.3.15 und müssen bei einem RDF4J-Update
     mitgezogen werden.
 
+## Nachtrag 02.12. (10): Release-Branch `knowsec/release-2026-07` mit den Rulesets gebaut und geprüft
+
+In denkbares-Commons liegen die neun fehlenden SemanticCore-Commits jetzt auch im Release-Branch (Kopf `758de4d`,
+konfliktfrei gepickt). Geprüft am vollständigen Bau des Release-Stands aller Repos (Worktrees der Branch-Köpfe,
+eigener Maven-Bereich, `--target KnowWE-App` mit den Profilen `core-plugins`, `denkbares`, `knowsec`; 38
+Reaktor-Schritte in 2,5 min, War mit 93 heute gebauten denkbares-Jars).
+
+- **Zwei Hürden beim Bau:** Das Workspace-Skript erkennt Git-Worktrees nicht (`.git` ist dort eine Datei; es prüft
+  `is_dir()`), gebaut wurde mit einer Kopie, die `exists()` prüft. Und `KnowWE-Plugin-d3web-Player` braucht sechs
+  Artefakte aus dem Repo `d3web-Player-Platform`, das nicht im Workspace liegt; sie kamen als `2026.5-SNAPSHOT` vom
+  23.09. aus dem lokalen Maven-Repo. Im KnowSEC-War sind sie nicht enthalten.
+- **Tests:** denkbares-SemanticCore 63, KnowWE-Plugin-KnowSEC 565 (darunter `KnowSECHeadlessTest` 76),
+  Rdf2GoSemanticCore 2, Ontology-MarkupSet 2, alle grün.
+- **Release-Wiki** (Tomcat 9, skaliertes Fixture des Release-Branchs, Ruleset per `@ruleset` an der Seite
+  „Ontology“; den Override-Schalter und `%%SparqlBenchmark` gibt es im Release nicht). Gemessen ist deshalb der erste
+  Abruf jeder der 76 `%%Sparql`-Sektionen auf 17 Seiten nach einem frischen Start, über die Anfrage, die der
+  Browser für das asynchrone Rendern schickt (`page-bench.sh`); die Zeit enthält das Rendern.
+
+| Ruleset | Start bis Wiki läuft | Session-Tasks | Kompilieren | alle 76 Sektionen |
+|---|---|---|---|---|
+| `RDF_RDF4J_OPTIMIZED` | 21,6 s | 6,7 s | 8,8 s | 2,42 s |
+| `OWL_HORST_RDF4J_OPTIMIZED` | 23,1 s | 8,4 s | 11,5 s | 2,65 s |
+| `RDF_GRAPHDB` (zwei Läufe) | 42,3 / 38,2 s | 21,6 / 22,0 s | 28,7 / 26,5 s | 2,81 / 2,61 s |
+
+  Keine Fehler, in allen drei Läufen dieselben Zeilenzahlen (Prozessübersicht 224).
+- **Außerhalb des Wikis mit den Release-Jars** (`StoreBench`, `StressBench`, dieselbe Ontologie wie in Nachtrag 9):
+  Zeilen aller 94 Abfragen wertgleich zu GraphDB und zu den Läufen mit den master-Jars.
+
+| | `RDF_RDF4J_OPTIMIZED` | `RDF_GRAPHDB` | `OWL_HORST_RDF4J_OPTIMIZED` | `OWL_HORST_OPTIMIZED` |
+|---|---|---|---|---|
+| Laden mit Inferenz | 0,46 s | 3,5 s | 2,2 s | 6,5 s |
+| Heap nach GC | 172 MB | 292 MB | 238 MB | 297 MB |
+| alle 95 Abfragen | 3,03 s | 3,35 s | 3,79 s | 3,76 s |
+| Seite entfernen / hinzufügen (37 Statements) | 0,15 / 0,13 ms | 25 / 26 ms | 6,1 / 1,2 ms | 29 / 28 ms |
+| Lasttest: Abfragen je Sekunde | 192 | 41 | 147 | 40 |
+
+- **Ruleset im laufenden Wiki ändern:** `@ruleset` an der `%%Ontology`-Sektion geändert und über die Speicher-Aktion
+  des Wikis gespeichert (`switch.sh`), viermal nacheinander: OWL-Horst auf RDF4J → `RDF_RDF4J_OPTIMIZED` →
+  `RDF_GRAPHDB` → `OWL_HORST_RDF4J_OPTIMIZED` → `RDF_RDF4J_OPTIMIZED`. Jedes Mal fährt der alte SemanticCore herunter
+  („shut down successfully“), ein neuer mit dem neuen Ruleset wird angelegt und die Ontologie komplett neu
+  kompiliert; das Speichern kehrt nach 5,8–8,4 s zurück (zu GraphDB: 29 s). Danach liefert die Prozessübersicht
+  wieder 224 Zeilen. Die Zahl der SPARQL-Threads bleibt bei 7, der Heap nach GC folgt dem Ruleset (338–366 MB mit
+  RDF4J ohne Inferenz, 423 MB mit OWL-Horst, 527 MB mit GraphDB), keine Fehler im Log.
+
+Rohdaten: `bench-harness/results-2026-12-02/release-branch/`.
+
 ## Nebenbefunde
 
 - `com.denkbares.utils.Stopwatch` misst mit `System.currentTimeMillis()`. In der VM springt die Uhr etwa alle 30 s

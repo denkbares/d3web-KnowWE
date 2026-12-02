@@ -1,0 +1,4 @@
+RDF_RDF4J_OPTIMIZED: 30 s, 7 readers, 94 queries; done 5774 (192/s), slowest query 355 ms; writer cycles 296 (37 statements), cycle median 0 ms, max 11 ms; errors 0; explicit statements 265339 -> 265339
+RDF_GRAPHDB: 30 s, 7 readers, 94 queries; done 1216 (41/s), slowest query 840 ms; writer cycles 179 (37 statements), cycle median 65 ms, max 135 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_RDF4J_OPTIMIZED: 30 s, 7 readers, 94 queries; done 4419 (147/s), slowest query 449 ms; writer cycles 281 (37 statements), cycle median 4 ms, max 18 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_OPTIMIZED: 30 s, 7 readers, 94 queries; done 1192 (40/s), slowest query 758 ms; writer cycles 178 (37 statements), cycle median 62 ms, max 113 ms; errors 0; explicit statements 265339 -> 265339
