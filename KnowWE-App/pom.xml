@@ -785,6 +785,12 @@
 					<groupId>com.denkbares.ssp</groupId>
 					<artifactId>KnowWE-Plugin-ILME</artifactId>
 				</dependency>
+				<!-- serves the CBX agent's tools to MCP clients on the user's machine, see the README of
+				KnowWE-Plugin-MCP; off unless mcp.agents is configured -->
+				<dependency>
+					<groupId>com.denkbares</groupId>
+					<artifactId>KnowWE-Plugin-MCP</artifactId>
+				</dependency>
 			</dependencies>
 		</profile>
 
