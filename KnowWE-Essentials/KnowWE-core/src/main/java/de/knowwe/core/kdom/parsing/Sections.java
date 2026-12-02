@@ -36,6 +36,7 @@ import com.denkbares.collections.ConcatenateIterable;
 import com.denkbares.strings.Identifier;
 import com.denkbares.strings.Strings;
 import de.knowwe.core.ArticleManager;
+import de.knowwe.core.Attributes;
 import de.knowwe.core.Environment;
 import de.knowwe.core.action.UserActionContext;
 import de.knowwe.core.compile.PackageCompiler;
@@ -1607,6 +1608,9 @@ public class Sections<T extends Type> implements Iterable<Section<T>> {
 	 * @return a result object containing some information about the replacement success or the errors occurred
 	 */
 	public static ReplaceResult replace(UserContext context, Map<String, String> sectionsMap, @Nullable String changeNote) {
+		// without an explicit note, take the one the request carries (as WikiConnector does for whole articles), e.g.
+		// set by a server-side caller of an action; otherwise the wiki would keep the page's previous note
+		if (changeNote == null) changeNote = context.getParameter(Attributes.CHANGE_NOTE);
 		return replace(ReplaceContext.of(context), sectionsMap, changeNote);
 	}
 
