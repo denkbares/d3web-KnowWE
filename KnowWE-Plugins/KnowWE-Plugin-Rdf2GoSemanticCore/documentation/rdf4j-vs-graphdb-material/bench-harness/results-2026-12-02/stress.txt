@@ -1,0 +1,9 @@
+RDF_RDF4J_OPTIMIZED: 30 s, 7 readers, 94 queries; done 5691 (190/s), slowest query 673 ms; writer cycles 292 (37 statements), cycle median 0 ms, max 5 ms; errors 0; explicit statements 265339 -> 265339
+RDF_GRAPHDB: 30 s, 7 readers, 94 queries; done 1233 (41/s), slowest query 826 ms; writer cycles 179 (37 statements), cycle median 62 ms, max 112 ms; errors 0; explicit statements 265339 -> 265339
+RDFS_RDF4J_OPTIMIZED: 30 s, 7 readers, 94 queries; done 3993 (133/s), slowest query 454 ms; writer cycles 23 (37 statements), cycle median 1209 ms, max 1632 ms; errors 0; explicit statements 265339 -> 265339
+RDFS_OPTIMIZED: 30 s, 7 readers, 94 queries; done 1189 (40/s), slowest query 880 ms; writer cycles 174 (37 statements), cycle median 68 ms, max 131 ms; errors 0; explicit statements 265339 -> 265339
+RDFSPLUS_OPTIMIZED: 30 s, 7 readers, 94 queries; done 1279 (43/s), slowest query 942 ms; writer cycles 178 (37 statements), cycle median 66 ms, max 112 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_RDF4J_OPTIMIZED: 30 s, 7 readers, 94 queries; done 3762 (125/s), slowest query 647 ms; writer cycles 276 (37 statements), cycle median 6 ms, max 38 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_OPTIMIZED: 30 s, 7 readers, 94 queries; done 1231 (41/s), slowest query 711 ms; writer cycles 175 (37 statements), cycle median 67 ms, max 166 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS: 30 s, 7 readers, 94 queries; done 4955 (165/s), slowest query 352 ms; writer cycles 283 (37 statements), cycle median 4 ms, max 21 ms; errors 0; explicit statements 265339 -> 265339
+OWL_HORST_OPTIMIZED_WITH_PROPERTY_CHAINS: 30 s, 7 readers, 94 queries; done 1251 (42/s), slowest query 1047 ms; writer cycles 178 (37 statements), cycle median 65 ms, max 153 ms; errors 0; explicit statements 265339 -> 265339

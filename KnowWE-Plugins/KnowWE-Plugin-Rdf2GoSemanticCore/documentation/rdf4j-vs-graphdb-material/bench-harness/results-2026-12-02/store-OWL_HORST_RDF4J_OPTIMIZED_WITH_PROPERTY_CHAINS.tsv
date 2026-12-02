@@ -1,0 +1,13 @@
+config	OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS
+assertions	false
+load_ms	1489
+explicit	265339
+statements	267941
+heap_mb	240
+queries_ms	3499
+page_statements	37
+remove_few_ms	1,99
+add_few_ms	0,49
+remove_page_ms	4,27
+add_page_ms	0,81
+statements_after_changes	267941

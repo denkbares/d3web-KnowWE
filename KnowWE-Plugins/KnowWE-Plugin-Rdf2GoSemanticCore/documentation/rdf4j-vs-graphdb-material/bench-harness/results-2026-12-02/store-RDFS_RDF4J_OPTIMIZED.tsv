@@ -1,0 +1,13 @@
+config	RDFS_RDF4J_OPTIMIZED
+assertions	false
+load_ms	1289
+explicit	265339
+statements	327412
+heap_mb	176
+queries_ms	3776
+page_statements	37
+remove_few_ms	798,58
+add_few_ms	0,33
+remove_page_ms	848,65
+add_page_ms	0,46
+statements_after_changes	327412

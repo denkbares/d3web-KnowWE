@@ -476,6 +476,128 @@ ConceptStore-Aufbau je Variante 9,6–10,8 / 1,1–1,6 s; GraphDB 1,64–1,71 / 
 - **Ohne Assertions:** `bench-harness`, `review-difftest`, der Wiki-Benchmark über Tomcat (`start-bench-wiki.sh`) und
   Albrechts Turm-Aufzeichnungen (JVM-Argumente in der JFR: nur `-Xmx25g` und der Debugger `-agentlib:jdwp`).
 
+## Nachtrag 02.12. (9): Alle Rulesets gegen GraphDB, Stand heute (KnowSEC)
+
+Frage: Ist RDF4J mit den eigenen Bausteinen jetzt eine Alternative zu GraphDB? Gemessen mit dem Stand
+denkbares-Commons `e55be13`, KnowWE `633477c04`, KnowWE-DES `981ddf682`, je Reasoning-Stufe ein Paar:
+
+| Stufe | RDF4J | GraphDB |
+|---|---|---|
+| ohne Inferenz | `RDF_RDF4J_OPTIMIZED` | `RDF_GRAPHDB` |
+| RDFS | `RDFS_RDF4J_OPTIMIZED` | `RDFS_OPTIMIZED` |
+| RDFS+ | – | `RDFSPLUS_OPTIMIZED` |
+| OWL-Horst | `OWL_HORST_RDF4J_OPTIMIZED` | `OWL_HORST_OPTIMIZED` |
+| OWL-Horst mit Property Chains | `OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS` | `OWL_HORST_OPTIMIZED_WITH_PROPERTY_CHAINS` |
+
+Alles ohne Assertions (Nachtrag 8). Rohdaten: `rdf4j-vs-graphdb-material/bench-harness/results-2026-12-02/`.
+
+### Im laufenden Wiki
+
+Skaliertes KnowSEC-Test-Wiki (3.977 Seiten, 2.972 Dialog-Protokolle), Tomcat über den test-wiki-runner mit eigener
+War-Kopie (heutige Jars von SemanticCore und ExtensionPoints), 6 GB Heap, 7 SPARQL-Threads, Ruleset per
+`-Dknowwe.ontology.ruleset.override`. Je Ruleset frischer Start, dann `%%SparqlBenchmark` (88 verschiedene Abfragen,
+1 Aufwärmlauf, 3 Läufe, nacheinander und parallel). Zwei Runden, die zweite in umgekehrter Reihenfolge; die Tabelle
+zeigt beide Werte. Treiber: `bench-harness/wiki-bench.sh`.
+
+| Ruleset | Start bis Wiki läuft | Session-Tasks | Durchgang nacheinander | parallel | Heap nach GC | RSS |
+|---|---|---|---|---|---|---|
+| `RDF_GRAPHDB` | 41,1 / 38,6 s | 22,4 / 21,2 s | 2,52 / 2,26 s | 1,60 / 1,62 s | 467 / 499 MB | 2,5 / 2,9 GB |
+| `RDF_RDF4J_OPTIMIZED` | 20,0 / 19,5 s | 5,3 / 5,2 s | 2,18 / 1,94 s | 0,41 / 0,39 s | 312 / 322 MB | 1,8 / 1,9 GB |
+| `RDFS_OPTIMIZED` | 40,1 / 41,9 s | 22,2 / 23,3 s | 2,62 / 2,39 s | 1,65 / 1,55 s | 474 / 478 MB | 2,5 / 2,5 GB |
+| `RDFS_RDF4J_OPTIMIZED` | 22,9 / 22,4 s | 9,1 / 8,8 s | 2,97 / 2,97 s | 0,60 / 0,62 s | 340 / 325 MB | 1,9 / 2,0 GB |
+| `RDFSPLUS_OPTIMIZED` | 42,4 / 39,1 s | 23,0 / 22,9 s | 2,48 / 2,43 s | 1,71 / 1,69 s | 717 / 477 MB | 2,5 / 2,7 GB |
+| `OWL_HORST_OPTIMIZED` | 44,2 / 38,3 s | 24,7 / 20,8 s | 2,31 / 2,21 s | 1,77 / 1,58 s | 741 / 481 MB | 2,6 / 2,6 GB |
+| `OWL_HORST_RDF4J_OPTIMIZED` | 22,1 / 19,5 s | 7,8 / 7,0 s | 2,82 / 2,32 s | 0,56 / 0,48 s | 380 / 379 MB | 2,0 / 2,2 GB |
+| `OWL_HORST_OPTIMIZED_WITH_PROPERTY_CHAINS` | 48,5 / 42,6 s | 24,6 / 22,5 s | 2,69 / 2,20 s | 1,65 / 1,67 s | 484 / 610 MB | 2,8 / 2,7 GB |
+| `OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS` | 22,9 / 21,9 s | 8,4 / 7,4 s | 2,84 / 2,48 s | 0,55 / 0,55 s | 391 / 380 MB | 2,2 / 2,1 GB |
+
+- Keine fehlgeschlagene Abfrage, in allen neun Rulesets dieselben Zeilenzahlen. (Die vier bzw. drei `ERR` in der
+  Auswertung von `compare.py` sind wieder negative Dauern durch den Uhrensprung der VM, an denen `parse_bench.py`
+  scheitert.)
+- Nacheinander sind beide gleichauf, parallel ist RDF4J drei- bis viermal schneller, Start und Session-Tasks kosten
+  etwa die Hälfte bzw. ein Drittel. Der Heap von GraphDB enthält dessen Speicher außerhalb des Heaps nicht; die RSS
+  des Prozesses liegt mit GraphDB 0,4–1,0 GB höher.
+- Einzige Abfrage, bei der GraphDB deutlich vorn liegt: Stoffgruppen (32–34 ms gegen 108–132 ms). Die Übersichten
+  liegen bei beiden bei 160–320 ms.
+- **GraphDB hat in KnowSEC genau ein Query-Permit.** Mit der eingebauten `GRAPHDB_LITE.license` wertet GraphDB
+  10.8.12 nur eine Abfrage gleichzeitig aus, weitere warten (am War nachgelesen: `availablePermits()` des
+  Semaphors in `com.ontotext.trree.c` ist 1). Das Permit holt GraphDB erst beim ersten `hasNext` und gibt es nach
+  der letzten Zeile zurück; `prepare` und `evaluate()` (Parsen und Planen) laufen ohne Permit. Für die 94 Abfragen
+  außerhalb des Wikis: ein Thread 2,96 s (evaluate() 1,03 s, Iterieren 1,88 s), sieben Threads 2,15 s, weil nur das
+  Planen parallel läuft und das Iterieren nacheinander. Deshalb ist der parallele Durchgang mit GraphDB nur um etwa
+  ein Drittel schneller als der sequenzielle, und deshalb reichte am 30.11. ein verlorenes Permit für den Stillstand. Der `PermitTracker`, der die
+  Permits per Reflection auf 100 setzt, liegt in KnowWE-SSP (`KnowWE-Plugin-SemanticServiceCore`) und ist in KnowSEC
+  weder auf master noch im Release-Branch enthalten. Die GraphDB-Zahlen dieses Nachtrags gelten also für KnowSEC,
+  wie es läuft; mit mehr Permits ist GraphDB hier nicht gemessen.
+
+### Außerhalb des Wikis: Werte, Laden, Änderungen, Last
+
+`bench-harness/StoreBench.java` (Treiber `run-store-bench.sh`): je Ruleset eine eigene JVM (6 GB), die Config der
+SemanticCore über einen `LocalRepositoryManager`, die exportierte Ontologie des skalierten Wikis (265.339 explizite
+Statements) geladen, alle 95 Abfragen (89 `%%Sparql` plus die sechs Übersichten in der Prod-Form; 2 Aufwärmläufe,
+Median aus 5), danach Änderungen: 8 Statements bzw. alle 37 Statements, die die Seite `P9001032` nennen, entfernen
+und wieder hinzufügen (je ein Commit, Median aus 5).
+
+| | `RDF_RDF4J` | `RDF_GRAPHDB` | `RDFS_RDF4J` | `RDFS` (GraphDB) | `RDFSPLUS` (GraphDB) | `OWL_HORST_RDF4J` | `OWL_HORST` (GraphDB) | mit Chains, RDF4J | mit Chains, GraphDB |
+|---|---|---|---|---|---|---|---|---|---|
+| Laden mit Inferenz | 0,44 s | 3,8 s | 1,3 s | 4,7 s | 4,2 s | 1,4 s | 7,1 s | 1,5 s | 6,5 s |
+| Statements gesamt | 265.339 | 265.339 | 327.412 | 267.912 | 266.708 | 267.935 | 267.935 | 267.941 | 267.941 |
+| Heap nach GC | 171 MB | 291 MB | 176 MB | 295 MB | 295 MB | 239 MB | 297 MB | 240 MB | 301 MB |
+| alle 95 Abfragen | 2,97 s | 3,15 s | 3,78 s | 3,46 s | 3,77 s | 3,58 s | 3,46 s | 3,50 s | 3,41 s |
+| 8 Statements entfernen | 0,06 ms | 24 ms | **799 ms** | 26 ms | 30 ms | 1,7 ms | 27 ms | 2,0 ms | 25 ms |
+| 8 Statements hinzufügen | 0,04 ms | 25 ms | 0,3 ms | 25 ms | 37 ms | 0,4 ms | 26 ms | 0,5 ms | 27 ms |
+| Seite entfernen (37) | 0,15 ms | 26 ms | **849 ms** | 27 ms | 36 ms | 5,6 ms | 27 ms | 4,3 ms | 28 ms |
+| Seite hinzufügen (37) | 0,13 ms | 25 ms | 0,5 ms | 28 ms | 40 ms | 0,8 ms | 26 ms | 0,8 ms | 27 ms |
+
+- **Ergebnisse wertgleich:** `cmp-stores.py` vergleicht die Zeilen jeder Abfrage (Teile einer Zelle sortiert, wegen
+  der Reihenfolge in `GROUP_CONCAT`). In allen vier Paaren, außerdem `OWL_HORST_RDF4J_OPTIMIZED` gegen
+  `RDFSPLUS_OPTIMIZED` und `RDF_RDF4J_OPTIMIZED` gegen `OWL_HORST_RDF4J_OPTIMIZED`: 94 Abfragen verglichen, 0
+  Unterschiede (die 95. ist das fehlerhafte Beispiel der Doku-Seite). Die KnowSEC-Abfragen hängen also an keiner
+  Inferenz, und auf jeder Stufe liefert RDF4J dasselbe wie GraphDB.
+- **Inferenz:** Die eigene Regel-Engine leitet bei OWL-Horst exakt so viele Statements ab wie GraphDB (2.596 bzw.
+  2.602 mit Chains). Der RDFS-Inferenzer von RDF4J leitet 62.073 ab, GraphDB mit `RDFS_OPTIMIZED` 2.573.
+- **`RDFS_RDF4J_OPTIMIZED` ist beim Entfernen langsam:** rund 0,8 s je Commit, unabhängig von der Zahl der
+  Statements; der `SchemaCachingRDFSInferencer` von RDF4J rechnet beim Entfernen alles neu. Das träfe jeden Edit
+  einer Seite. `OWL_HORST_RDF4J_OPTIMIZED` (eigene Engine, Delete and Rederive) braucht 2–6 ms und ist im Wiki auch
+  beim Start schneller (Session-Tasks 7–8 s statt 9 s). Für RDFS-Bedarf unter RDF4J ist deshalb das OWL-Horst-Profil
+  die bessere Wahl; ein RDFS-Profil auf der eigenen Engine bräuchte nur eine Regeldatei.
+- **Lasttest** (`StressBench.java`, 30 s, 7 Leser-Threads fahren alle Abfragen in Schleife, ein Schreiber entfernt und
+  schreibt die Seite alle 100 ms neu): in keinem Ruleset ein Fehler, kein Thread blieb hängen, die Zahl der
+  Statements stimmt danach.
+
+| | Abfragen je Sekunde | langsamste Abfrage | Schreibzyklus Median / Maximum |
+|---|---|---|---|
+| `RDF_RDF4J_OPTIMIZED` | 190 | 0,67 s | < 1 / 5 ms |
+| `RDFS_RDF4J_OPTIMIZED` | 133 | 0,45 s | 1.209 / 1.632 ms |
+| `OWL_HORST_RDF4J_OPTIMIZED` | 125 | 0,65 s | 6 / 38 ms |
+| `OWL_HORST_RDF4J_OPTIMIZED_WITH_PROPERTY_CHAINS` | 165 | 0,35 s | 4 / 21 ms |
+| GraphDB, alle fünf Rulesets | 40–43 | 0,71–1,05 s | 62–68 / 112–166 ms |
+
+- **Assertions** (Gegenprobe zu Nachtrag 8, dieselbe Messung mit `-ea`): alle 95 Abfragen mit
+  `RDF_RDF4J_OPTIMIZED` 3,71 statt 2,97 s, mit `OWL_HORST_RDF4J_OPTIMIZED` 4,42 statt 3,58 s, mit `RDF_GRAPHDB`
+  3,09 statt 3,15 s. RDF4J wird also rund ein Viertel langsamer dargestellt, GraphDB nicht.
+- **Absicherung:** 64 Tests in denkbares-SemanticCore grün. Der `review-difftest` (57 Läufe mit den neuen
+  EXISTS-Szenarien) zeigt für die 44 Läufe von gestern unveränderte Ergebnisse des Profils.
+
+### Einschätzung
+
+- **KnowSEC:** Ja. `RDF_RDF4J_OPTIMIZED` (oder `OWL_HORST_RDF4J_OPTIMIZED`, falls Inferenz gewünscht ist) liefert für
+  alle vorhandenen Abfragen dieselben Ergebnisse wie GraphDB, startet in der halben Zeit, ist bei parallelen
+  Abfragen drei- bis viermal schneller und braucht weniger Speicher. `RDFS_RDF4J_OPTIMIZED` nicht verwenden
+  (Entfernen).
+- **CBX:** Laut `KnowWE-SSP/KnowWE-Plugin-CBX/documentation/ruleset-vergleich.md` liefert
+  `OWL_HORST_RDF4J_OPTIMIZED` an Taurok, Bike und dem synthetischen Wiki dieselben Ergebnisse wie
+  `OWL_HORST_OPTIMIZED` und ist dort ebenfalls schneller. Offen ist dort das Turm-Wiki (Inhalt, Zeiten, Heap).
+- **Was bleibt:**
+  - Abfragen, die sich auf GraphDB-Eigenheiten stützen (Tabelle in Nachtrag 5, EXISTS in Nachtrag 8). Die
+    vorhandenen KnowSEC-Abfragen tun das nur in der Form, die auch unter RDF4J verlässlich funktioniert.
+  - Im Wiki nicht gemessen: Edits einer Seite (nur am Store, siehe oben) und Produktionsdaten; das Ruleset der
+    KnowSEC-Produktion ist hier weiter unbekannt.
+  - Für `RDFSPLUS_OPTIMIZED`, OWL2-RL und OWL-Max gibt es kein RDF4J-Gegenstück; `OWL_HORST_RDF4J_OPTIMIZED`
+    deckt RDFS+ inhaltlich ab.
+  - Optimizer und Regel-Engine sind eigener Code auf Interna von RDF4J 4.3.15 und müssen bei einem RDF4J-Update
+    mitgezogen werden.
+
 ## Nebenbefunde
 
 - `com.denkbares.utils.Stopwatch` misst mit `System.currentTimeMillis()`. In der VM springt die Uhr etwa alle 30 s

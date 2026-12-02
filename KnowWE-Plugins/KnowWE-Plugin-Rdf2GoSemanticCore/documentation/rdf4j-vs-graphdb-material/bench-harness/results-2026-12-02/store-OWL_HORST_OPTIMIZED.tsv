@@ -1,0 +1,13 @@
+config	OWL_HORST_OPTIMIZED
+assertions	false
+load_ms	7091
+explicit	265339
+statements	267935
+heap_mb	297
+queries_ms	3459
+page_statements	37
+remove_few_ms	26,74
+add_few_ms	26,46
+remove_page_ms	27,08
+add_page_ms	26,38
+statements_after_changes	267935

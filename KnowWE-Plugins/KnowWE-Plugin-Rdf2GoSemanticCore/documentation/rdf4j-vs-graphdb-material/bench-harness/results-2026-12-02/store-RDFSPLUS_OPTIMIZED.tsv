@@ -1,0 +1,13 @@
+config	RDFSPLUS_OPTIMIZED
+assertions	false
+load_ms	4183
+explicit	265339
+statements	266708
+heap_mb	295
+queries_ms	3767
+page_statements	37
+remove_few_ms	29,59
+add_few_ms	37,34
+remove_page_ms	36,05
+add_page_ms	40,48
+statements_after_changes	266708

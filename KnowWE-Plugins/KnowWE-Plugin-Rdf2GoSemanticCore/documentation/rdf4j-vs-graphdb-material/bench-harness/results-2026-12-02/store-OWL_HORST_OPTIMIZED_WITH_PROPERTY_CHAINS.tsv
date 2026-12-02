@@ -1,0 +1,13 @@
+config	OWL_HORST_OPTIMIZED_WITH_PROPERTY_CHAINS
+assertions	false
+load_ms	6453
+explicit	265339
+statements	267941
+heap_mb	301
+queries_ms	3407
+page_statements	37
+remove_few_ms	25,32
+add_few_ms	26,59
+remove_page_ms	28,12
+add_page_ms	27,09
+statements_after_changes	267941
