@@ -31,9 +31,11 @@ import org.junit.Test;
 import utils.TestUtils;
 
 import com.denkbares.plugin.test.InitPluginManager;
+import com.denkbares.strings.Identifier;
 import de.knowwe.core.ArticleManager;
 import de.knowwe.core.Environment;
 import de.knowwe.core.compile.Compilers;
+import de.knowwe.core.compile.terminology.TerminologyManager;
 import de.knowwe.core.kdom.Article;
 import de.knowwe.core.kdom.parsing.Section;
 import de.knowwe.core.report.Message;
@@ -170,6 +172,12 @@ public class InitTerminologyHandlerUrlImportTest {
 				.getRdf2GoCore();
 		assertTrue("imported concept is missing", core.sparqlAsk(
 				"ASK { <http://example.org/import#ImportedConcept> ?p ?o }", Rdf2GoCore.Options.NO_CACHE));
+		TerminologyManager terms = Compilers.getCompiler($(article).successor(OntologyMarkup.class).getFirst(), OntologyCompiler.class)
+				.getTerminologyManager();
+		assertTrue("imported concept is not registered as term",
+				terms.isDefinedTerm(new Identifier("ex", "ImportedConcept")));
+		assertTrue("prefix of the import is not registered as term",
+				terms.isDefinedTerm(new Identifier("ex")));
 	}
 
 	@Test(timeout = 120000)

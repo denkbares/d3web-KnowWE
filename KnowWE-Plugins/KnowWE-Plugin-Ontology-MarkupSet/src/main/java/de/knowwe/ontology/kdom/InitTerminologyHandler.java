@@ -27,10 +27,12 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -95,6 +97,12 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 	private static volatile long downloadTimeLimitMillis = TimeLimitedInputStream.DOWNLOAD_TIME_LIMIT_MILLIS;
 
 	private static final Map<String, TermCache> importCache = new HashMap<>();
+	/**
+	 * The repository config of the cores that find the terms of an import. The queries need rdfs reasoning, an in-memory
+	 * store is enough and much cheaper to create than a GraphDB repository. GraphDB additionally finds a few terms of
+	 * the rdf, owl and xsd vocabularies, but they are all part of the base terminology registered anyway.
+	 */
+	private static final String TERMINOLOGY_CONFIG = "RDFS_RDF4J_OPTIMIZED";
 	private final AtomicLong threadCount = new AtomicLong(1);
 	private final ExecutorService executorService = Executors.newFixedThreadPool(2, r -> {
 		Thread t = new Thread(r, "InitTerminologyHandler-" + threadCount.getAndIncrement());
@@ -441,9 +449,9 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 		RDFFormat syntax = Rdf2GoUtils.syntaxForFileName(fileName);
 		Future<?> mainReadFuture = executorService.submit(() -> readFrom(compiler, section, core, attachment, syntax));
 		if (!silent) {
-			Rdf2GoCore dummyCore = getDummyCore(compiler, section, attachment, syntax);
-			// register the terminology imported in the cached empty dummy repository
-			registerTerminology(compiler, dummyCore, importSection);
+			// register the terminology of the import, found once per attachment version and cached
+			TermCache terms = getImportedTerms(compiler, section, attachment, syntax);
+			registerTerminology(compiler, terms, importSection);
 		}
 		try {
 			mainReadFuture.get();
@@ -457,27 +465,32 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 		}
 	}
 
-	private Rdf2GoCore getDummyCore(OntologyCompiler compiler, Section<? extends AnnotationContentType> section, WikiAttachment attachment, RDFFormat syntax) {
-		// we need rdfs reasoning for the SPARQLs to work
+	/**
+	 * Returns the terms defined by the given attachment. They are found once per attachment version: the attachment is
+	 * read into a separate in-memory core with rdfs reasoning, which is needed for the queries, and the core is closed
+	 * right afterwards. Only the terms and the namespaces are cached, a core per import would stay in the heap for
+	 * nothing.
+	 */
+	private TermCache getImportedTerms(OntologyCompiler compiler, Section<? extends AnnotationContentType> section, WikiAttachment attachment, RDFFormat syntax) {
 		TermCache cache;
 		String key = attachment.getPath() + "_" + attachment.getDate();
 		synchronized (importCache) {
 			cache = importCache.computeIfAbsent(key, k -> {
-				Rdf2GoCore dummy = new Rdf2GoCore(compiler.getEnvironment(), compiler.getName() + "-InitTerminology", null, RepositoryConfigs.find("RDFS"));
-				readFrom(compiler, section, dummy, attachment, syntax);
-				return new TermCache(dummy, attachment.getPath(), attachment.getDate());
+				Rdf2GoCore dummy = new Rdf2GoCore(compiler.getEnvironment(), compiler.getName() + "-InitTerminology", null, RepositoryConfigs.find(TERMINOLOGY_CONFIG));
+				try {
+					readFrom(compiler, section, dummy, attachment, syntax);
+					return new TermCache(queryTerms(dummy), new LinkedHashMap<>(dummy.getNamespacesMap()),
+							attachment.getPath(), attachment.getDate());
+				}
+				finally {
+					dummy.close();
+				}
 			});
 			cache.referencingSections.add(section.getID());
-			importCache.values().removeIf(rCache -> {
-				boolean remove = noLongerReferenced(compiler, rCache) || attachmentOutDated(compiler, rCache);
-				// if we remove, make sure to properly destroy to allow gc and free up memory
-				if (remove) {
-					rCache.core.close();
-				}
-				return remove;
-			});
+			importCache.values()
+					.removeIf(rCache -> noLongerReferenced(compiler, rCache) || attachmentOutDated(compiler, rCache));
 		}
-		return cache.core;
+		return cache;
 	}
 
 	private boolean attachmentOutDated(OntologyCompiler compiler, TermCache rCache) {
@@ -504,14 +517,23 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 		return rCache.referencingSections.stream().noneMatch(sectionId -> Sections.get(environment, sectionId) != null);
 	}
 
-	private static class TermCache {
-		Set<String> referencingSections = new HashSet<>();
-		Rdf2GoCore core;
-		String annotationPath;
-		Date lastModified;
+	/**
+	 * A term defined by an imported ontology: its uri and whether it is a resource or a property.
+	 */
+	private record ImportedTerm(String uri, Class<? extends Resource> termClass) {
+	}
 
-		public TermCache(Rdf2GoCore core, String annotationPath, Date lastModified) {
-			this.core = core;
+	private static class TermCache {
+		final Set<String> referencingSections = new HashSet<>();
+		final List<ImportedTerm> terms;
+		/** the namespaces of the import by their abbreviation, in the order of the core */
+		final Map<String, String> namespaces;
+		final String annotationPath;
+		final Date lastModified;
+
+		public TermCache(List<ImportedTerm> terms, Map<String, String> namespaces, String annotationPath, Date lastModified) {
+			this.terms = terms;
+			this.namespaces = namespaces;
 			this.annotationPath = annotationPath;
 			this.lastModified = lastModified;
 		}
@@ -546,7 +568,17 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 		return fileName;
 	}
 
-	private void registerTerminology(OntologyCompiler compiler, Rdf2GoCore rdf2GoCore, Section<?> section) {
+	private void registerTerminology(OntologyCompiler compiler, TermCache terms, Section<?> section) {
+		for (ImportedTerm term : terms.terms) {
+			registerTerm(compiler, terms.namespaces, section, term.uri(), term.termClass());
+		}
+	}
+
+	/**
+	 * The terms defined in the given core: resources and classes, then properties.
+	 */
+	private List<ImportedTerm> queryTerms(Rdf2GoCore rdf2GoCore) {
+		List<ImportedTerm> terms = new ArrayList<>();
 		String query = "SELECT ?resource \n" +
 				"WHERE {\n" +
 				"\t{ ?resource rdf:type rdfs:Resource } \n" +
@@ -555,7 +587,7 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 				"\tMINUS { ?resource rdf:type rdf:Property } .\n" +
 				"\tFILTER (!isBlank(?resource)) .\n" +
 				"}";
-		registerQueryResult(compiler, rdf2GoCore, section, query, Resource.class);
+		collectQueryResult(rdf2GoCore, query, Resource.class, terms);
 
 		query = "SELECT ?resource  WHERE {\n" +
 				"\t{ ?resource rdf:type rdf:Property } \n" +
@@ -564,7 +596,14 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 				"\tFILTER (!isBlank(?resource)) .\n" +
 				"}";
 		query = Rdf2GoUtils.createSparqlString(rdf2GoCore, query);
-		registerQueryResult(compiler, rdf2GoCore, section, query, Property.class);
+		collectQueryResult(rdf2GoCore, query, Property.class, terms);
+		return terms;
+	}
+
+	private void collectQueryResult(Rdf2GoCore core, String query, Class<? extends Resource> termClass, List<ImportedTerm> terms) {
+		for (BindingSet row : core.sparqlSelect(query).getBindingSets()) {
+			terms.add(new ImportedTerm(row.getValue("resource").stringValue(), termClass));
+		}
 	}
 
 	public void registerQueryResult(OntologyCompiler compiler, Rdf2GoCore core, Section<?> section, String query, Class<? extends Resource> termClass) {
@@ -575,7 +614,10 @@ public class InitTerminologyHandler extends OntologyHandler<OntologyMarkup> {
 	}
 
 	public void registerTerm(OntologyCompiler compiler, Rdf2GoCore core, Section<?> section, String uri, Class<?> termClass) {
-		Map<String, String> namespaces = core.getNamespacesMap();
+		registerTerm(compiler, core.getNamespacesMap(), section, uri, termClass);
+	}
+
+	private void registerTerm(OntologyCompiler compiler, Map<String, String> namespaces, Section<?> section, String uri, Class<?> termClass) {
 		String abbreviation = null;
 		String resource = null;
 		for (Map.Entry<String, String> entry : namespaces.entrySet()) {
