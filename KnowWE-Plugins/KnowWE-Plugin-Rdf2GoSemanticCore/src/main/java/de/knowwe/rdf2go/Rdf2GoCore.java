@@ -117,6 +117,12 @@ import de.knowwe.rdf2go.utils.SparqlType;
 public class Rdf2GoCore implements SPARQLEndpoint {
 	private static final Logger LOGGER = LoggerFactory.getLogger(Rdf2GoCore.class);
 
+	/**
+	 * Compile time SPARQL queries taking longer are logged as warning. In large wikis many queries take some tens of
+	 * milliseconds, especially while all compilers run in parallel, so a lower threshold only floods the log.
+	 */
+	private static final long SLOW_COMPILE_QUERY_MILLIS = 1000;
+
 	public static final String SEMANTICCORE_SPARQL_THREADS_COUNT = "semanticcore.sparql.threads.count";
 	public static final String LNS_ABBREVIATION = "lns";
 
@@ -1504,7 +1510,7 @@ public class Rdf2GoCore implements SPARQLEndpoint {
 				SparqlCallable callable = newSparqlCallable(query, type, 1000 * 60 * 2 /* 2 min*/, true, preparedAsk, preparedSelect, bindings);
 				AtomicReference<Object> result = new AtomicReference<>();
 				runInThread(() -> result.set(callable.call()), sparqlThreadPool);
-				if (stopwatch.getTime() > 10) {
+				if (stopwatch.getTime() > SLOW_COMPILE_QUERY_MILLIS) {
 					String usedQuery = query == null
 							? preparedSelect == null
 							? preparedAsk == null
