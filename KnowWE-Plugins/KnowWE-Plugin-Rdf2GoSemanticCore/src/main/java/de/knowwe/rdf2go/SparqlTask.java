@@ -40,10 +40,40 @@ class SparqlTask extends PriorityTask {
 	private Thread thread = null;
 	private int size = 50; // reasonable default value till the result is set
 	private long runTime = Long.MIN_VALUE;
+	private volatile Runnable onDone = null;
 
 	SparqlTask(SparqlCallable callable, double priority) {
 		super(callable, priority);
 		this.callable = callable;
+	}
+
+	/**
+	 * Sets an action that runs once the task is done, in the thread that completes it. Has to be set before the task
+	 * is executed.
+	 */
+	void onDone(Runnable action) {
+		this.onDone = action;
+	}
+
+	/**
+	 * Returns true if the task is done and has a result, false if it is still running, failed or was cancelled.
+	 */
+	boolean hasResult() {
+		if (!isDone() || isCancelled()) return false;
+		try {
+			// done, so this does not wait
+			super.get();
+			return true;
+		}
+		catch (ExecutionException | InterruptedException e) {
+			return false;
+		}
+	}
+
+	@Override
+	protected void done() {
+		Runnable action = this.onDone;
+		if (action != null) action.run();
 	}
 
 	long getTimeOutMillis() {

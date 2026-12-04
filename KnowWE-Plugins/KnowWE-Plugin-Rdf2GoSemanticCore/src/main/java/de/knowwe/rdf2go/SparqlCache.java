@@ -84,6 +84,19 @@ public class SparqlCache {
 	public synchronized void put(String query, SparqlTask task) {
 		cache.put(query, task);
 		checkCacheSize(this.cache);
+		// the outdated result of the query is only needed until the new one is there
+		task.onDone(() -> removeOutdated(query, task));
+		if (task.isDone()) removeOutdated(query, task);
+	}
+
+	/**
+	 * Removes the outdated result of the query, if the given task is still the cached one and has a result. Failed or
+	 * cancelled tasks keep the outdated result, it is still shown instead.
+	 */
+	private synchronized void removeOutdated(String query, SparqlTask task) {
+		if (cache.get(query) == task && task.hasResult()) {
+			outdated.remove(query);
+		}
 	}
 
 	/**
