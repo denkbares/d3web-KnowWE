@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import de.knowwe.core.kdom.AbstractType;
 import de.knowwe.core.kdom.ExclusiveType;
 import de.knowwe.core.kdom.Type;
 import de.knowwe.core.kdom.basicType.PlainText;
@@ -75,6 +76,14 @@ public class Sectionizer implements Parser {
 		return section;
 	}
 
+	/**
+	 * The type for the text no children type matches: shared per parent type, a fresh one for other implementations
+	 * of {@link Type}.
+	 */
+	private static Type getPlainTextType(Section<?> parent) {
+		return parent.get() instanceof AbstractType abstractType ? abstractType.getPlainTextType() : new PlainText();
+	}
+
 	protected void splitToSections(Section<?> parent, List<Type> types) {
 		splitToSections(parent.getText(), parent, types, 0);
 	}
@@ -82,7 +91,7 @@ public class Sectionizer implements Parser {
 	private void splitToSections(String text, Section<?> parent, List<Type> types, int posInTypes) {
 		// use next child type, and PlainText as default last type
 		if (posInTypes > types.size()) return;
-		Type type = posInTypes == types.size() ? new PlainText() : types.get(posInTypes);
+		Type type = posInTypes == types.size() ? getPlainTextType(parent) : types.get(posInTypes);
 		posInTypes++;
 
 		// check for valid sectionizable type

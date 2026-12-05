@@ -102,6 +102,14 @@ public abstract class AbstractType implements Type, Sectionizable {
 	private SectionFinder sectionFinder;
 
 	/**
+	 * The type of the text of this type's sections that no children type matches, created on first use and shared by
+	 * all sections of this type.
+	 *
+	 * @see #getPlainTextType()
+	 */
+	private volatile PlainText plainTextType;
+
+	/**
 	 * Allows to set a specific sectionFinder for this type
 	 */
 	@Override
@@ -210,6 +218,22 @@ public abstract class AbstractType implements Type, Sectionizable {
 	@Override
 	public Parser getParser() {
 		return new Sectionizer(this);
+	}
+
+	/**
+	 * Returns the type of the text of this type's sections that no children type matches. All these sections share
+	 * one instance per type, so a large wiki does not create one type instance per section. The type belongs to this
+	 * type's tree, so it is not shared between environments.
+	 */
+	@NotNull
+	public PlainText getPlainTextType() {
+		PlainText type = plainTextType;
+		if (type == null) {
+			// a concurrent first call may create a second instance, which is harmless
+			type = new PlainText();
+			plainTextType = type;
+		}
+		return type;
 	}
 
 	/*

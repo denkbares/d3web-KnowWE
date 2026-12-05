@@ -45,8 +45,8 @@ import de.knowwe.core.report.CompilerMessage;
 public class PlainText extends AbstractType {
 
 	/**
-	 * Returns the shared plain text type of the current environment (one instance per environment, so decorations of
-	 * one environment's type tree do not leak into the next). Without an environment a fresh instance is returned.
+	 * Creates a plain text type. For the text a parent type's children types do not match, the parser uses the shared
+	 * instance of {@link de.knowwe.core.kdom.AbstractType#getPlainTextType()} instead of creating one per section.
 	 */
 	public PlainText() {
 		this.setRenderer(DefaultTextRenderer.getInstance());
