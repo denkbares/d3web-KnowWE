@@ -242,6 +242,10 @@ public class D3webCompiler extends AbstractPackageCompiler implements TermCompil
 		this.fullCompileScriptCompiler = new D3webScriptCompiler(this);
 		fullCompileScriptCompiler.addSections(getPackageManager().getSectionsOfPackage(packagesToCompile));
 		fullCompileScriptCompiler.compile();
+		// the script compiler holds a pair for every compiled section and script (millions in large wikis), so release
+		// it with the compilation, like the incremental compilation does
+		fullCompileScriptCompiler.shutDown();
+		fullCompileScriptCompiler = null;
 
 		allowIncrementalCompilation = true;
 
