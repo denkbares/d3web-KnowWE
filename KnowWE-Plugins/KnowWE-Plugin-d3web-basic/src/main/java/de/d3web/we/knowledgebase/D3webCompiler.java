@@ -90,6 +90,10 @@ public class D3webCompiler extends AbstractPackageCompiler implements TermCompil
 	public void destroy() {
 		super.destroy();
 		shutDownScriptCompilers();
+		// make sure the knowledge base and the terms can be gc-ed, even if there are still references to the compiler,
+		// e.g. from the sections of the previous article versions during a full recompilation
+		this.knowledgeBase = null;
+		this.terminologyManager = null;
 	}
 
 

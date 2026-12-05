@@ -156,6 +156,7 @@ public class OntologyCompiler extends AbstractPackageCompiler
 		KnowWEUtils.getEventManager(this).unregister(this);
 		this.rdf2GoCore.close();
 		this.rdf2GoCore = null; // make sure the core can be gc-ed, even if there are still references to the compiler
+		this.terminologyManager = null; // same for the terms
 	}
 
 	@Override
