@@ -7,13 +7,13 @@ Legende: **[V]** = verifiziert (Code, Repo, HTTP oder DNS), **[?]** = muss das T
 
 ## 0. Kurzfassung: die wichtigsten Befunde
 
-1. **Downloads: Java-Angabe für den Nightly-Build ist falsch [V].** Dort steht "JDK 17". Der Nightly wird aus master (2026.8-SNAPSHOT) gebaut, und denkbares-Commons kompiliert seit Branch `release-2026.6` mit `<release>25</release>`. Das Nightly-Zip läuft also nur noch mit Java 25. Belegt aus dem Code; einen Startversuch mit dem Zip habe ich nicht gemacht.
+1. **Downloads: Java-Angabe für den Nightly-Build ist falsch [V].** Dort steht "JDK 17". Der Nightly wird aus master (2026.9-SNAPSHOT) gebaut, und denkbares-Commons kompiliert seit Branch `release-2026.6` mit `<release>25</release>`. Das Nightly-Zip läuft also nur noch mit Java 25. Belegt aus dem Code; einen Startversuch mit dem Zip habe ich nicht gemacht.
 2. **Produktseiten bewerben eingestellte Produkte [V].** Startseite und Product Overview nennen d3web-Mobile (Downloads von 2015, Windows Vista/7), droid3web (kein Code mehr in den Repos, Android 4.0.4), ProKEt und WUMPS (beide nicht mehr vorhanden).
 3. **Impressum nennt wahrscheinlich den falschen Anbieter [V/?].** Das Impressum führt den Lehrstuhl Informatik VI der Uni Würzburg als Verantwortlichen nach "§5 TMG / §55 RStV". Beide Gesetze gibt es nicht mehr. Betrieben wird die Site aber offenbar von denkbares: Hosting auf `littlefinger.denkbares.com`, MX `mail.denkbares.com`, Matomo auf `stats.denkbares.com`, Downloads auf repo.denkbares.com, seit 10/2024 nur Commits von denkbares/servicemate. Die Datenschutzerklärung stammt von 2015, kennt die DSGVO nicht und erwähnt Matomo nicht.
 4. **Sicherheit [V].** User FAQ und "How To AdminRights" veröffentlichen ein Default-Admin-Konto mit Passwort. Die passenden `userdatabase.xml`/`groupdatabase.xml` hängen als Anhang an beiden Seiten.
 5. **Entwickler-Doku stammt aus der SVN-/Eclipse-Zeit [V].** Getting Started, Developer FAQ und How-To CreatePlugin beschreiben SVN-Check-ins, drei "main repositories", Eclipse-Run-Configs und Javadoc-Links auf den toten Host `isci.informatik.uni-wuerzburg.de`. Die Workspace-Seite empfiehlt JDK 14 und Tomcat 9.0.44.
 6. **Sichtbare Renderfehler und interne Notizen [V].** Die 4 "Module …"-Seiten, auf die Products verlinkt, zeigen "No ontology found!" und "Internal error while rendering section: null". "Installed plugins" im linken Menü zeigt nur ein Todo mit Bugzilla-Link von 2014. Tutorial zeigt öffentlich eine TODO-Liste ("Get Flash-Plugin working again"). Doc Overview hat 3 rote Create-Page-Links.
-7. **Live-Instanz ist veraltet [V].** Footer: "JSPWiki v2.11.0-git-12", RecentChanges: "KnowWE 20220509_17:48". Der aktuelle Fork ist 2.12.10-SNAPSHOT, KnowWE 2026.8-SNAPSHOT.
+7. **Live-Instanz ist veraltet [V].** Footer: "JSPWiki v2.11.0-git-12", RecentChanges: "KnowWE 20220509_17:48". Der aktuelle Fork ist 2.12.10-SNAPSHOT, KnowWE 2026.9-SNAPSHOT.
 
 ---
 
@@ -21,7 +21,7 @@ Legende: **[V]** = verifiziert (Code, Repo, HTTP oder DNS), **[?]** = muss das T
 
 | Thema | Fakt | Quelle |
 |---|---|---|
-| Aktuelle Entwicklungsversion | `2026.8-SNAPSHOT` (`revision` in KnowWE, d3web, denkbares-Commons) | pom.xml |
+| Aktuelle Entwicklungsversion | `2026.9-SNAPSHOT` (`revision` in KnowWE, d3web, denkbares-Commons) | pom.xml |
 | Maven-Releases (repo-public, KnowWE-App) | … 2025.4 (05.09.2025), 2025.5, 2026.1, 2026.2, 2026.3, 2026.3.1, 2026.4.1, **2026.6 (12.08.2026)**, **2026.7 (29.09.2026)** | repo.denkbares.com/list/repo-public |
 | Distribution-Zips | Nur bis **2026.4.1**. Im Ordner `2026/` liegen nur 2026.3.1 und 2026.4.1, im Ordner `nightly/` liegt LATEST (zuletzt 14.10.2026). Für 2026.6 und 2026.7 gibt es keine Zips. | repo.denkbares.com/list/downloads/… |
 | Java pro Release (aus `denkbares-Commons` `<release>`) | release-2026.1 bis 2026.4: **17** · release-2026.5: **21** · release-2026.6, 2026.7, master: **25** | Release-Branches |

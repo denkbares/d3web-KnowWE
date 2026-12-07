@@ -29,7 +29,7 @@
 
 	<properties>
 		<!-- project version -->
-		<revision>2026.8-SNAPSHOT</revision>
+		<revision>2026.9-SNAPSHOT</revision>
 
 		<!-- cross-repo versions (default: same version) -->
 		<denkbares-Commons.version>${revision}</denkbares-Commons.version>

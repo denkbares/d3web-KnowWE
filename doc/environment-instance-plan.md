@@ -535,7 +535,7 @@ unter `S3`/`S4` waren historisch und sind nachgetragen.
   Ebenso `EventManager` (Commons, `9118098`): `close()` wirft alle Listener raus, schließen darf nur die besitzende
   Environment.
 
-- 2026-10-13 (später): **`main-local/master` erneut in alle Repos gemergt** (Versionssprung auf `2026.8-SNAPSHOT`,
+- 2026-10-13 (später): **`main-local/master` erneut in alle Repos gemergt** (Versionssprung auf `2026.9-SNAPSHOT`,
   jspwiki `2.12.10-SNAPSHOT`). Konflikte: KnowWE `DefaultArticleManager`/`LongOperationUtilsTest` (`committedTitles`
   am EventManager der Environment), `InterWikiImportUpdateService` (Masters Sammel-Polling + Page-Save-Listener als
   Environment-Service neu aufgesetzt, Listener am EventManager der Environment, Abmeldung in `close()`),

@@ -2,7 +2,7 @@
 # Differential test of the *_RDF4J_OPTIMIZED configs: every scen/*/*.rq against plain RDF4J, the optimized config
 # and GraphDB. Usage: ./run.sh [scenario dirs...]   (flags: JAVA_OPTS="-Dexplain=all -Dnographdb=true -Donly=minus")
 K=${KNOWSEC:-$HOME/denkbares/Projects/KnowSEC}
-W=$K/KnowWE/KnowWE-App/target/KnowWE-App-2026.8-SNAPSHOT/WEB-INF/lib
+W=$K/KnowWE/KnowWE-App/target/KnowWE-App-2026.9-SNAPSHOT/WEB-INF/lib
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-/tmp/review-difftest}
 mkdir -p "$OUT/classes" "$OUT/work"

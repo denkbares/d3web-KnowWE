@@ -2,7 +2,7 @@
 
 Stand: 2026-10-16. Konzept und Entscheidungsvorlage, noch nichts umgesetzt.
 Quellen: Repo `knowwe-distribution` (git.denkbares.com `des/build/knowwe-distribution`), `KnowWE-App/pom.xml`,
-`knowwe-des-infra`, jspwiki-Fork, Artifactory-Storage-API, Download und Start von Nightly (LATEST, 2026.8-SNAPSHOT)
+`knowwe-des-infra`, jspwiki-Fork, Artifactory-Storage-API, Download und Start von Nightly (LATEST, 2026.9-SNAPSHOT)
 und 2026.4.1 am 16.10.2026.
 Legende: **[V]** = verifiziert (Code, Datei, HTTP oder Startversuch), **[?]** = Annahme, muss bestätigt werden.
 
@@ -122,7 +122,7 @@ kann, kann sie also anonym verändern. Die Datenbanken sollten aus dem Nightly v
 - **Wikiinhalt** kommt aus dem Repo `WikiVanilla` und enthält auch persönliche Seiten (`Albrecht Striffler`,
   `Joachim Baumeister`), Test-Seiten (`UITest-*`, `ST-BMI-*`, `Test123`, `Test Protocol - DiaFlux Editor`), eine
   `LeftMenuOld` und die komplette Versionsgeschichte seit 2005 [V].
-- **Versionen:** Nightly hat KnowWE 2026.8-SNAPSHOT, Commons für Java 25 (class 69) und jspwiki-knowwe 2.12.10-SNAPSHOT.
+- **Versionen:** Nightly hat KnowWE 2026.9-SNAPSHOT, Commons für Java 25 (class 69) und jspwiki-knowwe 2.12.10-SNAPSHOT.
   2026.4.1 läuft auf Java 17 mit jspwiki **2.12.6-SNAPSHOT**. Ursache: `release-2026.4` (und noch `release-2026.6`
   mit 2.12.8-SNAPSHOT) hatten eine SNAPSHOT-`jspwiki.version`; erst seit `release-2026.7` (2.12.9) setzt
   `prepare-release-branches.py` die jspwiki-Version mit [V]. Hinzu kommt der Clean-Install des lokalen Workspaces:
