@@ -67,7 +67,7 @@
 		<java-diff-utils.version>4.16</java-diff-utils.version>
 
 		<!-- web -->
-		<jspwiki.version>3.0.0-SNAPSHOT</jspwiki.version>
+		<jspwiki.version>2026.9-SNAPSHOT</jspwiki.version>
 		<tomcat.version>11.0.27</tomcat.version>
 		<stripes.version>1.7.0-async-beta</stripes.version>
 		<jakarta-servlet-api.version>6.1.0</jakarta-servlet-api.version>
