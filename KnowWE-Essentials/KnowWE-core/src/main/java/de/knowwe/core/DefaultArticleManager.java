@@ -353,6 +353,12 @@ public class DefaultArticleManager implements ArticleManager {
 		return mainLock.isHeldByCurrentThread();
 	}
 
+	@Override
+	public boolean isOpened() {
+		// the lock is held from open() until commit() has passed the changes to the compiler manager
+		return mainLock.isLocked();
+	}
+
 	/**
 	 * Calls this method after opening with {@link ArticleManager#open()}. It causes the compilation of articles
 	 * registered or queued since calling the method {@link ArticleManager#open()}. Make sure to always call commit in

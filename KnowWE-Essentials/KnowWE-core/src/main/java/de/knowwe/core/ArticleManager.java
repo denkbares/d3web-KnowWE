@@ -104,6 +104,15 @@ public interface ArticleManager extends HasEnvironment {
 	}
 
 	/**
+	 * Returns whether any thread opened this manager with {@link #open()}: articles are being registered or committed,
+	 * so a compilation follows. The manager stays opened until the compilation has started, see
+	 * {@link de.knowwe.core.compile.CompilerManager#isCompilationPending()}.
+	 */
+	default boolean isOpened() {
+		return false;
+	}
+
+	/**
 	 * Call this method after opening with {@link ArticleManager#open()} in case an error occurred and the changes on
 	 * file system have been rolled back also. This could be done in conjunction with a rollback abel FileProvider
 	 * (i.e. GitVersioningFileProvider).

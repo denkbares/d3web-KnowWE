@@ -81,8 +81,6 @@ public class CompilerManager {
 	private final Object lock = new Object();
 	// the blocks not closed yet, see blockCompilation(), guarded by the lock
 	private final List<OpenBlock> openBlocks = new ArrayList<>();
-	// compilations waiting in compile() for the running compilation or for the blocks, see tryBlockCompilation()
-	private int waitingCompilations = 0;
 	private final Set<String> currentlyCompiledArticles = Collections.newSetFromMap(new ConcurrentHashMap<>());
 	private final Map<Compiler, Priority> currentlyCompiledPriority = new ConcurrentHashMap<>();
 	/**
@@ -155,16 +153,17 @@ public class CompilerManager {
 	}
 
 	/**
-	 * Blocks the start of new compilation cycles like {@link #blockCompilation()}, optionally after the compilations
-	 * waiting to start: then frequent blocks, e.g. of views needing the completely compiled state, cannot keep a
-	 * compilation from starting by overlapping each other. A thread already holding a block does not wait for them,
-	 * as they wait for its block.
+	 * Blocks the start of new compilation cycles like {@link #blockCompilation()}, optionally after the pending
+	 * compilations (see {@link #isCompilationPending()}): then frequent blocks, e.g. of views needing the completely
+	 * compiled state, cannot keep a compilation from starting by overlapping each other, and they do not see articles
+	 * registered but not compiled yet. A thread already holding a block does not wait for them, as they wait for its
+	 * block, nor for the articles registered by itself.
 	 * <p>
 	 * Waiting for pending compilations must not be used for a block taken while another thread holding a block waits
 	 * for the current thread, e.g. for a computation shared by {@link CompilationLocal}: the pending compilation waits
 	 * for the other thread, so that would never end.
 	 *
-	 * @param afterPendingCompilations whether to wait for the compilations waiting to start as well
+	 * @param afterPendingCompilations whether to wait for the pending compilations as well
 	 */
 	public CompilationBlock blockCompilation(boolean afterPendingCompilations) {
 		if (isCompileThread()) {
@@ -174,11 +173,12 @@ public class CompilerManager {
 		}
 
 		synchronized (lock) {
-			while (running != null || (afterPendingCompilations && waitingCompilations > 0
-									   && !holdsBlock(Thread.currentThread()))) {
+			while (isCompiling()
+					|| (afterPendingCompilations && !holdsBlock(Thread.currentThread()) && isOpenedByOtherThread())) {
 				try {
 					LOGGER.debug("Waiting to block compilation until current compilation finishes.");
-					lock.wait();
+					// the end of a registration is not notified, so check again after a while
+					lock.wait(afterPendingCompilations ? 50 : 0);
 				}
 				catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
@@ -194,9 +194,9 @@ public class CompilerManager {
 
 	/**
 	 * Blocks the start of new compilation cycles like {@link #blockCompilation()}, but never waits: returns null if a
-	 * compilation is running or waiting to start. So frequent blocks, e.g. of renderings, cannot delay a compilation
-	 * indefinitely by overlapping each other: a waiting compilation starts as soon as the blocks already given are
-	 * released.
+	 * compilation is running or about to start (see {@link #isCompilationPending()}). So frequent blocks, e.g. of
+	 * renderings, cannot delay a compilation indefinitely by overlapping each other: a waiting compilation starts as
+	 * soon as the blocks already given are released.
 	 *
 	 * @return the block to close, or null if the compilation is not blocked
 	 */
@@ -208,9 +208,31 @@ public class CompilerManager {
 			};
 		}
 		synchronized (lock) {
-			if (running != null || waitingCompilations > 0) return null;
+			if (isCompilationPendingInternal()) return null;
 			return newBlock();
 		}
+	}
+
+	/**
+	 * Returns whether a compilation is running or about to start: articles are being registered or committed by
+	 * another thread (see {@link ArticleManager#isOpened()}), which includes a compilation waiting in
+	 * {@link #compile(List, List)} for the running one or for blocks, as it is called by the commit. E.g. while a full
+	 * compilation is about to start, the recreated articles can already be accessed, but they are not compiled yet.
+	 */
+	public boolean isCompilationPending() {
+		synchronized (lock) {
+			return isCompilationPendingInternal();
+		}
+	}
+
+	// must be called synchronized on the lock
+	private boolean isCompilationPendingInternal() {
+		// the article manager first: it stays opened until the compilation of its changes has been started
+		return isOpenedByOtherThread() || isCompiling();
+	}
+
+	private boolean isOpenedByOtherThread() {
+		return articleManager != null && articleManager.isOpened() && !articleManager.isOpenedByCurrentThread();
 	}
 
 	/**
@@ -411,27 +433,21 @@ public class CompilerManager {
 			boolean blocked = false;
 			long waitStart = System.nanoTime();
 			long nextReport = BLOCKED_COMPILATION_WARN_MILLIS;
-			waitingCompilations++;
-			try {
-				while (running != null || !openBlocks.isEmpty()) {
-					if (!openBlocks.isEmpty()) blocked = true;
-					try {
-						// wake up for the report of the blocks, e.g. a block that is never closed stops all compilations
-						lock.wait(Math.max(1, nextReport - millisSince(waitStart)));
-					}
-					catch (InterruptedException e) {
-						LOGGER.warn("Caught InterruptedException while waiting to compile.", e);
-						interrupted = true;
-					}
-					long waiting = millisSince(waitStart);
-					if (!openBlocks.isEmpty() && waiting >= nextReport) {
-						reportOpenBlocks(waiting);
-						nextReport = waiting + BLOCKED_COMPILATION_REPORT_INTERVAL_MILLIS;
-					}
+			while (isCompiling() || !openBlocks.isEmpty()) {
+				if (!openBlocks.isEmpty()) blocked = true;
+				try {
+					// wake up for the report of the blocks, e.g. a block that is never closed stops all compilations
+					lock.wait(Math.max(1, nextReport - millisSince(waitStart)));
 				}
-			}
-			finally {
-				waitingCompilations--;
+				catch (InterruptedException e) {
+					LOGGER.warn("Caught InterruptedException while waiting to compile.", e);
+					interrupted = true;
+				}
+				long waiting = millisSince(waitStart);
+				if (!openBlocks.isEmpty() && waiting >= nextReport) {
+					reportOpenBlocks(waiting);
+					nextReport = waiting + BLOCKED_COMPILATION_REPORT_INTERVAL_MILLIS;
+				}
 			}
 			if (interrupted) Thread.currentThread().interrupt();
 			long waited = millisSince(waitStart);
