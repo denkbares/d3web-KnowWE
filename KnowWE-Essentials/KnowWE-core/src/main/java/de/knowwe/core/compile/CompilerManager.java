@@ -13,6 +13,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -78,7 +79,10 @@ public class CompilerManager {
 	private volatile Iterator<Group<Double, Compiler>> running = null;
 	private final ThreadPoolExecutor threadPool;
 	private final Object lock = new Object();
-	private int compilationBlockers = 0;
+	// the blocks not closed yet, see blockCompilation(), guarded by the lock
+	private final List<OpenBlock> openBlocks = new ArrayList<>();
+	// compilations waiting in compile() for the running compilation or for the blocks, see tryBlockCompilation()
+	private int waitingCompilations = 0;
 	private final Set<String> currentlyCompiledArticles = Collections.newSetFromMap(new ConcurrentHashMap<>());
 	private final Map<Compiler, Priority> currentlyCompiledPriority = new ConcurrentHashMap<>();
 	/**
@@ -94,6 +98,16 @@ public class CompilerManager {
 
 	// a compilation delayed this long (partially) by blocks of blockCompilation() is logged
 	private static final long BLOCKED_COMPILATION_WARN_MILLIS = 10_000;
+	// while a compilation is blocked, the open blocks are reported after BLOCKED_COMPILATION_WARN_MILLIS, then this often
+	private static final long BLOCKED_COMPILATION_REPORT_INTERVAL_MILLIS = 60_000;
+
+	/**
+	 * A block of {@link #blockCompilation()} not closed yet, by the thread that took it.
+	 */
+	private static final class OpenBlock {
+		private final Thread owner = Thread.currentThread();
+		private final long sinceNanos = System.nanoTime();
+	}
 
 	public CompilerManager(ArticleManager articleManager) {
 		this.articleManager = articleManager;
@@ -137,6 +151,22 @@ public class CompilerManager {
 	 * thread is interrupted while waiting for compilation to finish.
 	 */
 	public CompilationBlock blockCompilation() {
+		return blockCompilation(false);
+	}
+
+	/**
+	 * Blocks the start of new compilation cycles like {@link #blockCompilation()}, optionally after the compilations
+	 * waiting to start: then frequent blocks, e.g. of views needing the completely compiled state, cannot keep a
+	 * compilation from starting by overlapping each other. A thread already holding a block does not wait for them,
+	 * as they wait for its block.
+	 * <p>
+	 * Waiting for pending compilations must not be used for a block taken while another thread holding a block waits
+	 * for the current thread, e.g. for a computation shared by {@link CompilationLocal}: the pending compilation waits
+	 * for the other thread, so that would never end.
+	 *
+	 * @param afterPendingCompilations whether to wait for the compilations waiting to start as well
+	 */
+	public CompilationBlock blockCompilation(boolean afterPendingCompilations) {
 		if (isCompileThread()) {
 			LOGGER.warn("blockCompilation was called from a compile thread; skipping to avoid deadlock.");
 			return () -> {
@@ -144,7 +174,8 @@ public class CompilerManager {
 		}
 
 		synchronized (lock) {
-			while (running != null) {
+			while (running != null || (afterPendingCompilations && waitingCompilations > 0
+									   && !holdsBlock(Thread.currentThread()))) {
 				try {
 					LOGGER.debug("Waiting to block compilation until current compilation finishes.");
 					lock.wait();
@@ -157,24 +188,76 @@ public class CompilerManager {
 				}
 			}
 
-			compilationBlockers++;
-			LOGGER.debug("Compilation blocked. Active blockers: {}", compilationBlockers);
+			return newBlock();
+		}
+	}
 
-			AtomicBoolean closedTracker = new AtomicBoolean(false);
+	/**
+	 * Blocks the start of new compilation cycles like {@link #blockCompilation()}, but never waits: returns null if a
+	 * compilation is running or waiting to start. So frequent blocks, e.g. of renderings, cannot delay a compilation
+	 * indefinitely by overlapping each other: a waiting compilation starts as soon as the blocks already given are
+	 * released.
+	 *
+	 * @return the block to close, or null if the compilation is not blocked
+	 */
+	@Nullable
+	public CompilationBlock tryBlockCompilation() {
+		if (isCompileThread()) {
+			LOGGER.warn("tryBlockCompilation was called from a compile thread; skipping to avoid deadlock.");
 			return () -> {
-				if (closedTracker.compareAndSet(false, true)) {
-					synchronized (lock) {
-						compilationBlockers--;
-						if (compilationBlockers == 0) {
-							LOGGER.debug("Compilation unblocked. No more active blockers.");
-						} else {
-							LOGGER.debug("Compilation block released. Remaining blockers: {}", compilationBlockers);
-						}
-						lock.notifyAll();
-					}
-				}
 			};
 		}
+		synchronized (lock) {
+			if (running != null || waitingCompilations > 0) return null;
+			return newBlock();
+		}
+	}
+
+	/**
+	 * Blocks the start of new compilation cycles like {@link #tryBlockCompilation()}, but releases the block after the
+	 * specified time at the latest, even if it is not closed until then. For reading compiled data that may take long,
+	 * e.g. for renderings: a compilation waits for such a block at most that long, so the caller has to cope with a
+	 * compilation starting meanwhile (e.g. a full compilation destroying the compilers).
+	 *
+	 * @param maxMillis the time after which the block is released at the latest
+	 * @return the block to close, or null if the compilation is not blocked
+	 */
+	@Nullable
+	public CompilationBlock tryBlockCompilation(long maxMillis) {
+		CompilationBlock block = tryBlockCompilation();
+		if (block == null) return null;
+		try {
+			CompletableFuture.runAsync(block::close,
+					CompletableFuture.delayedExecutor(maxMillis, TimeUnit.MILLISECONDS));
+		}
+		catch (RuntimeException e) {
+			block.close();
+			throw e;
+		}
+		return block;
+	}
+
+	// must be called synchronized on the lock
+	private CompilationBlock newBlock() {
+		OpenBlock openBlock = new OpenBlock();
+		openBlocks.add(openBlock);
+		LOGGER.debug("Compilation blocked. Active blockers: {}", openBlocks.size());
+
+		AtomicBoolean closedTracker = new AtomicBoolean(false);
+		return () -> {
+			if (closedTracker.compareAndSet(false, true)) {
+				synchronized (lock) {
+					// may be closed by another thread, e.g. the timer of tryBlockCompilation(long)
+					openBlocks.remove(openBlock);
+					if (openBlocks.isEmpty()) {
+						LOGGER.debug("Compilation unblocked. No more active blockers.");
+					} else {
+						LOGGER.debug("Compilation block released. Remaining blockers: {}", openBlocks.size());
+					}
+					lock.notifyAll();
+				}
+			}
+		};
 	}
 
 	/**
@@ -281,6 +364,41 @@ public class CompilerManager {
 		return lastCompilationStart;
 	}
 
+	// must be called synchronized on the lock
+	private boolean holdsBlock(Thread thread) {
+		for (OpenBlock openBlock : openBlocks) {
+			if (openBlock.owner == thread) return true;
+		}
+		return false;
+	}
+
+	private static long millisSince(long nanos) {
+		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - nanos);
+	}
+
+	/**
+	 * Logs the blocks a compilation waits for, with the current stack of the threads that took them: a thread still
+	 * inside the block shows who blocks for long, an idle thread (e.g. waiting in its pool) shows a block that has not
+	 * been closed. Must be called synchronized on the lock.
+	 */
+	private void reportOpenBlocks(long waited) {
+		StringBuilder report = new StringBuilder();
+		for (OpenBlock openBlock : openBlocks) {
+			report.append("\n  block of thread '").append(openBlock.owner.getName()).append("' (")
+					.append(openBlock.owner.getState()).append("), taken ")
+					.append(millisSince(openBlock.sinceNanos)).append(" ms ago");
+			if (!openBlock.owner.isAlive()) report.append(", the thread has ended without closing the block");
+		}
+		openBlocks.stream().map(openBlock -> openBlock.owner).distinct().forEach(owner -> {
+			report.append("\n  current stack of thread '").append(owner.getName()).append("':");
+			for (StackTraceElement element : owner.getStackTrace()) {
+				report.append("\n    at ").append(element);
+			}
+		});
+		LOGGER.warn("Compilation is waiting for {} ms, blocked by {} (see blockCompilation()):{}",
+				waited, Strings.pluralOf(openBlocks.size(), "open block"), report);
+	}
+
 	/**
 	 * Convenience method which compiles the given sections. Since for now only one compilation operation can happen at
 	 * the same time, this method waits until the current operation finishes before it starts the next.
@@ -291,19 +409,32 @@ public class CompilerManager {
 		synchronized (lock) {
 			boolean interrupted = false;
 			boolean blocked = false;
-			long waitStart = System.currentTimeMillis();
-			while (running != null || compilationBlockers > 0) {
-				if (compilationBlockers > 0) blocked = true;
-				try {
-					lock.wait();
-				}
-				catch (InterruptedException e) {
-					LOGGER.warn("Caught InterruptedException while waiting to compile.", e);
-					interrupted = true;
+			long waitStart = System.nanoTime();
+			long nextReport = BLOCKED_COMPILATION_WARN_MILLIS;
+			waitingCompilations++;
+			try {
+				while (running != null || !openBlocks.isEmpty()) {
+					if (!openBlocks.isEmpty()) blocked = true;
+					try {
+						// wake up for the report of the blocks, e.g. a block that is never closed stops all compilations
+						lock.wait(Math.max(1, nextReport - millisSince(waitStart)));
+					}
+					catch (InterruptedException e) {
+						LOGGER.warn("Caught InterruptedException while waiting to compile.", e);
+						interrupted = true;
+					}
+					long waiting = millisSince(waitStart);
+					if (!openBlocks.isEmpty() && waiting >= nextReport) {
+						reportOpenBlocks(waiting);
+						nextReport = waiting + BLOCKED_COMPILATION_REPORT_INTERVAL_MILLIS;
+					}
 				}
 			}
+			finally {
+				waitingCompilations--;
+			}
 			if (interrupted) Thread.currentThread().interrupt();
-			long waited = System.currentTimeMillis() - waitStart;
+			long waited = millisSince(waitStart);
 			if (blocked && waited > BLOCKED_COMPILATION_WARN_MILLIS) {
 				LOGGER.warn("Compilation was delayed by {} ms, partially because it was blocked (see blockCompilation())", waited);
 			}
