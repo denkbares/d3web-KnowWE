@@ -24,13 +24,12 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 import jakarta.servlet.http.HttpSession;
-
 import org.jetbrains.annotations.Nullable;
 
-import com.denkbares.events.EventManager;
 import de.d3web.core.inference.PSMethod.Type;
 import de.d3web.core.knowledge.KnowledgeBase;
 import de.d3web.core.knowledge.TerminologyObject;
@@ -38,10 +37,13 @@ import de.d3web.core.session.Session;
 import de.d3web.core.session.SessionFactory;
 import de.d3web.core.session.blackboard.Fact;
 import de.d3web.we.knowledgebase.D3webCompiler;
+import de.knowwe.core.ArticleManager;
 import de.knowwe.core.Attributes;
-import de.knowwe.core.utils.KnowWEUtils;
+import de.knowwe.core.compile.CompilerManager;
+import de.knowwe.core.compile.CompilerManager.CompilationBlock;
 import de.knowwe.core.compile.Compilers;
 import de.knowwe.core.user.UserContext;
+import de.knowwe.core.utils.KnowWEUtils;
 
 /**
  * This class stores all {@link Session}s. The class itself is stored in each user's HTTPSession and is accessible by
@@ -141,8 +143,16 @@ public class SessionProvider {
 	}
 
 	private Session createSessionInternally(UserContext context, KnowledgeBase kb) {
+		// a knowledge base is already provided by its compiler while it is (fully) compiled, but a session must not be
+		// created for an incomplete knowledge base, because the session would miss the problem solvers detected from
+		// the knowledge base (and any other initialization based on the knowledge base), even after the compilation;
+		// so wait for the compilation, and block new compilations while creating the session
+		Session session;
+		try (CompilationBlock ignored = blockCompilation(context)) {
+			session = SessionFactory.createSession(kb);
+		}
+		// remove the previous session only now, so it remains if the creation is canceled
 		removeSessionInternally(context, kb, true);
-		Session session = SessionFactory.createSession(kb);
 		sessions.put(kb.getId(), new SessionEntry(session));
 		KnowWEUtils.getEventManager(context).fireEvent(new SessionCreatedEvent(session, context));
 		return session;
@@ -164,8 +174,9 @@ public class SessionProvider {
 			return createSessionInternally(context, kb);
 		}
 
-		// check if existing session's knowledge base is outdated, and session not yet used:
-		if (entry.session.getKnowledgeBase() != kb && !entry.isActivelyUsed()) {
+		// check if existing session's knowledge base is outdated, and session not yet used, and the new knowledge base
+		// is not being compiled anymore (otherwise the session of the previous complete knowledge base is still used):
+		if (entry.session.getKnowledgeBase() != kb && !entry.isActivelyUsed() && !isCompiling(context)) {
 			// session is no used -> silently reset the session
 			removeSessionInternally(context, kb, true);
 			return createSessionInternally(context, kb);
@@ -173,6 +184,32 @@ public class SessionProvider {
 
 		// otherwise, continue with the existing session
 		return entry.session;
+	}
+
+	private static boolean isCompiling(UserContext context) {
+		ArticleManager articleManager = context.getArticleManager();
+		return articleManager != null && articleManager.getCompilerManager().isCompiling();
+	}
+
+	/**
+	 * Waits until the compiler manager has finished compiling, so the knowledge bases of the d3web compilers are
+	 * complete, and blocks the start of new compilations until the returned block is closed. Within a compile thread,
+	 * the method returns immediately (waiting would cause a deadlock).
+	 *
+	 * @throws CancellationException if the thread is interrupted while waiting, e.g. if a rendering is canceled
+	 */
+	private static CompilationBlock blockCompilation(UserContext context) {
+		ArticleManager articleManager = context.getArticleManager();
+		if (articleManager == null || CompilerManager.isCompileThread()) return () -> {
+		};
+		CompilationBlock block = articleManager.getCompilerManager().blockCompilation();
+		// if interrupted while waiting, blockCompilation() does not block (and only restores the interrupted state)
+		if (Thread.currentThread().isInterrupted()) {
+			block.close();
+			// do not create a session for the incomplete knowledge base
+			throw new CancellationException("Interrupted while waiting for the compilation of the knowledge base");
+		}
+		return block;
 	}
 
 	private void removeSessionInternally(UserContext context, KnowledgeBase kb, boolean terminate) {
