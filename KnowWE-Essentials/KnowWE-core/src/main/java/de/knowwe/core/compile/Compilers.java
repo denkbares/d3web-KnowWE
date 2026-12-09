@@ -612,6 +612,22 @@ public class Compilers {
 		return getCompilers(null, manager, compilerClass, false);
 	}
 
+	/**
+	 * Returns the {@link Compiler}s of the user's ArticleManager and the given class that the user may view, see
+	 * {@link KnowWEUtils#canView(Compiler, UserContext)} — e.g. the variants the user may choose from. Counts as a read
+	 * check for actions (see the enforcer rule in the parent pom of KnowWE): what is not returned is not visible.
+	 *
+	 * @param context       the user context to check the access rights for
+	 * @param compilerClass the type of the {@link Compiler} we want
+	 * @return the visible compilers of the given type
+	 */
+	@NotNull
+	public static <C extends Compiler> List<C> getVisibleCompilers(@NotNull UserContext context, Class<C> compilerClass) {
+		return getCompilers(context.getArticleManager(), compilerClass).stream()
+				.filter(compiler -> KnowWEUtils.canView(compiler, context))
+				.toList();
+	}
+
 	private static <C extends Compiler> List<C> getCompilers(@Nullable UserContext context, ArticleManager manager, Class<C> compilerClass, boolean firstOnly) {
 		List<Compiler> allCompilers = manager.getCompilerManager().getCompilers();
 		List<C> compilers = new ArrayList<>();

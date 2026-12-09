@@ -271,6 +271,7 @@
 										<readCall>de.knowwe.core.utils.KnowWEUtils#canView</readCall>
 										<readCall>de.knowwe.core.utils.KnowWEUtils#assertCanView</readCall>
 										<readCall>de.knowwe.core.wikiConnector.WikiConnector#userCanViewArticle</readCall>
+										<readCall>de.knowwe.core.compile.Compilers#getVisibleCompilers</readCall>
 									</readCalls>
 									<writeCalls>
 										<writeCall>de.knowwe.core.utils.KnowWEUtils#canWrite</writeCall>

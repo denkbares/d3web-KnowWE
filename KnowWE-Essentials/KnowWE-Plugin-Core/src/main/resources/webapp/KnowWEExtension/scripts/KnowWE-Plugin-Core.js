@@ -831,6 +831,8 @@ KNOWWE.core.plugin.recompileButtons = function() {
   return {
     init: function() {
       if (!jq$(".navigation").exists()) return;
+      // only for signed in users, as before it came with the compiler switch (which anonymous users now get as well)
+      if (!KNOWWE.helper.isUserKnown()) return;
 
       let pullRight = jq$(".navigation").children(".nav.nav-pills.pull-right").first();
       let recompileButtons = new Element("li", {
@@ -906,8 +908,7 @@ KNOWWE.core.plugin.switchCompiler = function() {
   return {
     init: function() {
       if (!jq$(".navigation").exists()) return;
-      // the compiler switch actions require a signed in user, anonymous users would only get 401
-      if (!KNOWWE.helper.isUserKnown()) return;
+      // no sign-in needed: the server offers only the variants whose markup the user may view (none, if fewer than two)
 
       let pullRight = jq$(".navigation").children(".nav.nav-pills.pull-right").first();
       let compilerSwitch = new Element("li", {

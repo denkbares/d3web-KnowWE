@@ -20,10 +20,10 @@
 
 package de.knowwe.core.action;
 
-import de.knowwe.core.utils.KnowWEUtils;
-
 import java.io.IOException;
-import java.util.Collection;
+import java.util.Optional;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -40,21 +40,28 @@ import de.knowwe.core.compile.GroupingCompiler;
 public class SetDefaultCompilerAction extends AbstractAction {
 
 	/**
-	 * Writes only the caller's own session-scoped default compiler, so any authenticated user may call it.
+	 * Writes only the caller's own session-scoped default compiler, which anonymous visitors have as well, and only
+	 * for a variant whose compiling markup the caller may view (see {@link GetCompilerSwitchContentAction}). So no
+	 * sign-in is needed.
 	 */
 	@Override
 	public Action.Access requiredAccess() {
-		return Action.Access.AUTH;
+		return Action.Access.READ;
 	}
+
 	@Override
 	public void execute(UserActionContext context) throws IOException {
-		KnowWEUtils.assertUserAuth(context);
 		String name = context.getParameter("name");
-		Collection<GroupingCompiler> compilers = Compilers.getCompilers(context.getArticleManager(), GroupingCompiler.class);
-		compilers.stream()
+		// the same variants as in the list (GetCompilerSwitchContentAction)
+		Optional<GroupingCompiler> compiler = Compilers.getVisibleCompilers(context, GroupingCompiler.class).stream()
 				.filter(c -> Compilers.getCompilerName(c).equals(name))
-				.findFirst()
-				.ifPresent(compiler -> Compilers.markSelfAndChildrenCompilersAsDefault(context, compiler));
+				.findFirst();
+		if (compiler.isEmpty()) {
+			// unknown, or a variant the caller may not view: the same answer, so its name is not revealed
+			context.sendError(HttpServletResponse.SC_FORBIDDEN, "No such variant to select.");
+			return;
+		}
+		Compilers.markSelfAndChildrenCompilersAsDefault(context, compiler.get());
 
 		JSONObject response = new JSONObject();
 		try {

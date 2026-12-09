@@ -67,6 +67,7 @@ import de.knowwe.core.Environment;
 import de.knowwe.core.action.UserActionContext;
 import de.knowwe.core.compile.Compiler;
 import de.knowwe.core.compile.Compilers;
+import de.knowwe.core.compile.PackageCompiler;
 import de.knowwe.core.compile.PackageRegistrationCompiler;
 import de.knowwe.core.compile.packaging.PackageManager;
 import de.knowwe.core.compile.terminology.TermCompiler;
@@ -524,6 +525,21 @@ public class KnowWEUtils {
 	 */
 	public static boolean canView(final Section<?> section, final UserContext context) {
 		return section != null && canView(section.getArticle(), context);
+	}
+
+	/**
+	 * Returns if the user may view the given compiler, e.g. choose it as a variant: the user has the read access
+	 * rights to the markup the compiler compiles. A compiler without such a markup has nothing to check against and
+	 * is visible to signed-in (or asserted) users only.
+	 *
+	 * @param compiler the compiler to check the access rights for
+	 * @param context  the user context
+	 * @return true if the user may view the compiler
+	 */
+	public static boolean canView(final Compiler compiler, final UserContext context) {
+		return compiler instanceof PackageCompiler packageCompiler
+				? canView(packageCompiler.getCompileSection(), context)
+				: context.userIsAsserted();
 	}
 
 	/**

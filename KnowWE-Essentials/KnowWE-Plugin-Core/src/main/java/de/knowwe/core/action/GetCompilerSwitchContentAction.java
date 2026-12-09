@@ -22,7 +22,6 @@ package de.knowwe.core.action;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
@@ -31,7 +30,6 @@ import org.json.JSONObject;
 
 import de.knowwe.core.compile.Compilers;
 import de.knowwe.core.compile.GroupingCompiler;
-import de.knowwe.core.utils.KnowWEUtils;
 
 /**
  * Action which returns the content for the compiler switch dropdown menu
@@ -42,20 +40,20 @@ import de.knowwe.core.utils.KnowWEUtils;
 public class GetCompilerSwitchContentAction extends AbstractAction {
 
 	/**
-	 * Reads the compilers and the caller's own default compiler from the session, so any authenticated user may call
-	 * it.
+	 * Lists only the variants whose compiling markup the caller may view, and reads the caller's own default compiler
+	 * from the session, which anonymous visitors have as well. So no sign-in is needed: the wiki's read permissions
+	 * decide which variants a visitor gets to see.
 	 */
 	@Override
 	public Action.Access requiredAccess() {
-		return Action.Access.AUTH;
+		return Action.Access.READ;
 	}
 
 	@Override
 	public void execute(UserActionContext context) throws IOException {
-		KnowWEUtils.assertUserAuth(context);
 		context.setContentType(Action.JSON);
 
-		Collection<GroupingCompiler> compilers = Compilers.getCompilers(context.getArticleManager(), GroupingCompiler.class);
+		List<GroupingCompiler> compilers = Compilers.getVisibleCompilers(context, GroupingCompiler.class);
 		JSONObject response = new JSONObject();
 
 		if (compilers.size() <= 1) {
