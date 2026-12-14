@@ -102,7 +102,8 @@ public class WikiReference extends AbstractType {
 	private static class NamedSectionReference extends AbstractType {
 
 		public NamedSectionReference() {
-			setSectionFinder(new RegexSectionFinder("@([^\\n\\r]+)", 0, 1));
+			// not up to a # of a following header reference: the # remains as the header reference's keyword
+			setSectionFinder(new RegexSectionFinder("@([^#\\n\\r]+)", 0, 1));
 		}
 	}
 
@@ -267,20 +268,22 @@ public class WikiReference extends AbstractType {
 			return null;
 		}
 
-		Article targetArticle = articleManager.getArticle(targetArticleName);
+		// the @ also occurs in article names (e.g. "Solution AU12@5761-ECU"): an article of the full name wins over
+		// a named section of the article before the @, which may exist as well (e.g. emptied by mistake)
+		Article targetArticle = null;
+		if (Strings.isNotBlank(namedSectionName)) {
+			targetArticle = articleManager.getArticle(targetArticleName + "@" + namedSectionName);
+			if (targetArticle != null) namedSectionName = "";
+		}
+		if (targetArticle == null) {
+			targetArticle = articleManager.getArticle(targetArticleName);
+		}
 
 		// warning if article not found
 		if (targetArticle == null) {
-			// special case... article name contains an @...
-			if (Strings.isNotBlank(targetArticleName) && Strings.isNotBlank(namedSectionName)) {
-				targetArticleName = targetArticleName + "@" + namedSectionName;
-				targetArticle = articleManager.getArticle(targetArticleName);
-				if (targetArticle != null) namedSectionName = "";
-			}
-			if (targetArticle == null) {
-				Messages.storeMessage(articleReference, WikiReference.class, Messages.error("Article '" + targetArticleName + "' not found!"));
-				return null;
-			}
+			String name = Strings.isBlank(namedSectionName) ? targetArticleName : targetArticleName + "@" + namedSectionName;
+			Messages.storeMessage(articleReference, WikiReference.class, Messages.error("Article '" + name + "' not found!"));
+			return null;
 		}
 
 		// find section to be rendered
@@ -307,8 +310,9 @@ public class WikiReference extends AbstractType {
 		}
 		else if (!Strings.isBlank(namedSectionName)) {
 			// search for the named section
+			String name = namedSectionName.trim();
 			Sections<DefaultMarkupType> namedSections = $(targetArticle).successor(DefaultMarkupType.class)
-					.filter(markupSection -> DefaultMarkupType.getAnnotation(markupSection, "name") != null);
+					.filter(markupSection -> name.equalsIgnoreCase(Strings.trim(DefaultMarkupType.getAnnotation(markupSection, "name"))));
 			if (!namedSections.isEmpty()) {
 				return namedSections.getFirst();
 			}
