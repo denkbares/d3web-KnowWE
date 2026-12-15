@@ -111,9 +111,7 @@ function SnapshotContextMenu({snapshot}: {snapshot: SnapshotDTO}) {
         <ul className={"options absolute"}>
             <li>
                 <button title={`Download this snapshot (${size} MB)`}
-                        onClick={() =>
-                            downloadSnapshot(snapshot.path, snapshot.name)
-                        }>
+                        onClick={() => downloadSnapshot(snapshot.path)}>
                     <i className="fa-regular fa-arrow-down-to-bracket"></i>Download
                 </button>
             </li>

@@ -58,6 +58,6 @@ export async function downloadFile(data: Blob | MediaSource, filename: string) {
     link.href = fileURL;
     link.setAttribute("download", filename);
     link.click();
-    // clean up
-    URL.revokeObjectURL(fileURL);
+    // clean up, but not before the browser had the time to start the download from the url
+    setTimeout(() => URL.revokeObjectURL(fileURL), 60_000);
 }

@@ -55,23 +55,14 @@ export async function deploySnapshot(
     window.location.reload();
 }
 
-export async function downloadSnapshot(
-    path: string,
-    name: string,
-) {
-
-    KNOWWE.editCommons.showAjaxLoader();
-    const response = await fetch(
-        `action/DownloadFileAction?file=${path}&delete=false`,
-    );
-    await downloadFile(await response.blob(), name + ".zip");
-    KNOWWE.editCommons.hideAjaxLoader();
-
-    if (response.status !== 200) {
-        const result = (await response.json()) as KnowWEError;
-        throw new Error(result.message);
-    }
-
+export function downloadSnapshot(path: string) {
+    // Let the browser download the file itself instead of fetching it into memory first: it streams the file to disk,
+    // shows the progress and reports the download as failed if the transfer does not match the announced length.
+    // The server names the file in its Content-Disposition header.
+    const link = document.createElement("a");
+    link.href = `action/DownloadFileAction?file=${encodeURIComponent(path)}&delete=false`;
+    link.setAttribute("download", "");
+    link.click();
 }
 
 export async function uploadSnapshot(
@@ -103,15 +94,21 @@ export async function deleteSnapshot(
 ) {
 
     KNOWWE.editCommons.showAjaxLoader();
-    const response = await fetch(
-        `action/DownloadFileAction?file=${path}&delete=true`,
-    );
-    await downloadFile(await response.blob(), name + ".zip");
-    KNOWWE.editCommons.hideAjaxLoader();
+    try {
+        // the download is the copy the user keeps, so the server only deletes the snapshot if it was sent completely
+        const response = await fetch(
+            `action/DownloadFileAction?file=${path}&delete=complete`,
+        );
 
-    if (response.status !== 200) {
-        const result = (await response.json()) as KnowWEError;
-        throw new Error(result.message);
+        if (response.status !== 200) {
+            const result = (await response.json()) as KnowWEError;
+            throw new Error(result.message);
+        }
+
+        // fails if the connection breaks during the transfer, in which case the snapshot remains on the server
+        await downloadFile(await response.blob(), name + ".zip");
+    } finally {
+        KNOWWE.editCommons.hideAjaxLoader();
     }
 
     window.location.reload();

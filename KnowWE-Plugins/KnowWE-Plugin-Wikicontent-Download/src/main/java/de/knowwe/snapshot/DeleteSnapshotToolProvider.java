@@ -39,7 +39,7 @@ public class DeleteSnapshotToolProvider implements ToolProvider {
 	}
 
 	private Tool createDeleteTool(@NotNull File file, @NotNull UserContext userContext) {
-		String jsAction = DefaultTool.createServerAction(userContext, "DownloadFileAction", KEY_FILE, file.getAbsolutePath(), KEY_DELETE, "true", KEY_DOWNLOAD_FILENAME, "Deleted" + file.getName());
+		String jsAction = DefaultTool.createServerAction(userContext, "DownloadFileAction", KEY_FILE, file.getAbsolutePath(), KEY_DELETE, VALUE_DELETE_IF_COMPLETE, KEY_DOWNLOAD_FILENAME, "Deleted" + file.getName());
 		return new DefaultTool(
 				Icon.FILE_ZIP,
 				"Delete " + file.getName(),
