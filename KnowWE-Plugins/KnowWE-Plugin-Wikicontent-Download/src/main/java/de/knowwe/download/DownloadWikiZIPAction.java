@@ -21,6 +21,7 @@ package de.knowwe.download;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.LocalDateTime;
@@ -94,9 +95,9 @@ public class DownloadWikiZIPAction extends AbstractAction {
 		boolean includeVersions = Boolean.parseBoolean(context.getParameter(PARAM_VERSIONS, "false"));
 		LOGGER.info("Preparing wiki content download: " + filename + ", versions: " + includeVersions + ", fingerprint: " + fingerprint);
 		Stopwatch stopwatch = new Stopwatch();
-		try (OutputStream outs = context.getOutputStream()) {
-			writeWikiContentZipStreamToOutputStream(context, outs, includeVersions, fingerprint);
-		}
+		// the stream is closed together with the complete zip; if zipping fails it stays open, so the response is not
+		// ended regularly and the client does not take the incomplete zip for a finished download
+		writeWikiContentZipStreamToOutputStream(context, context.getOutputStream(), includeVersions, fingerprint);
 		stopwatch.log(LOGGER, "Finished writing wiki content to output stream: " + filename);
 	}
 
@@ -112,10 +113,35 @@ public class DownloadWikiZIPAction extends AbstractAction {
 	}
 
 	public static void writeWikiContentZipStreamToOutputStream(UserActionContext context, OutputStream outs, boolean includeVersions, boolean fingerprint) throws IOException {
-		try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(outs))) {
+		writeZip(outs, zos -> {
 			zipDir(getWikiFolder(context.getEnvironment()), zos, context, includeVersions);
 			if (fingerprint) zipFingerprint(zos, context);
+		});
+	}
+
+	/**
+	 * Writes a zip with the given content to the given stream and closes the stream when the zip is complete. If the
+	 * content fails, the zip is left without its central directory, so it is recognizable as broken, and the stream
+	 * is left open: it is up to the caller to fail it, e.g. by aborting the response or deleting the file.
+	 */
+	static void writeZip(OutputStream outs, ZipContent content) throws IOException {
+		AbortableOutputStream target = new AbortableOutputStream(outs);
+		try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(target))) {
+			try {
+				content.writeTo(zos);
+			}
+			catch (Throwable e) {
+				// closing the zip appends the central directory of the entries written so far, which would turn the
+				// incomplete zip into a valid one that silently lacks the remaining files
+				target.abort();
+				throw e;
+			}
 		}
+	}
+
+	@FunctionalInterface
+	interface ZipContent {
+		void writeTo(ZipOutputStream zos) throws IOException;
 	}
 
 	private static void zipFingerprint(ZipOutputStream zos, UserActionContext context) throws IOException {
@@ -165,7 +191,7 @@ public class DownloadWikiZIPAction extends AbstractAction {
 			addZipEntry(file, relativePath, zos);
 		}
 		else {
-			for (File child : Objects.requireNonNull(file.listFiles())) {
+			for (File child : listChildren(file)) {
 				if (!(includeVersions && child.getName().equals(".git")) && isHidden(child)) continue;
 				if (!includeVersions && level < 2 && child.getName().equals("OLD")) continue;
 				zipDir(wikiRootFolder, child, zos, context, level + 1, includeVersions);
@@ -173,22 +199,66 @@ public class DownloadWikiZIPAction extends AbstractAction {
 		}
 	}
 
-	private static void addZipEntry(File file, String relativePath, ZipOutputStream zos) throws IOException {
-		// if we reached here, the File object wiki was not
-		// a directory
-		FileInputStream fis = new FileInputStream(file);
-		// create a new zip entry
-		ZipEntry zip = new ZipEntry(relativePath);
-		// place the zip entry in the ZipOutputStream object
-		zos.putNextEntry(zip);
-		// write the content of the file to the ZipOutputStream
-		Streams.stream(fis, zos);
-		// close the Stream
-		fis.close();
+	static File[] listChildren(File folder) throws IOException {
+		File[] children = folder.listFiles();
+		if (children != null) return children;
+		// on a live wiki, folders are deleted while the content is zipped
+		if (!folder.exists()) return new File[0];
+		throw new IOException("Cannot list the files of " + folder);
+	}
+
+	static void addZipEntry(File file, String relativePath, ZipOutputStream zos) throws IOException {
+		try (FileInputStream fis = new FileInputStream(file)) {
+			zos.putNextEntry(new ZipEntry(relativePath));
+			Streams.stream(fis, zos);
+		}
+		catch (FileNotFoundException e) {
+			// also thrown if the file exists but cannot be opened, which is a failure of the download
+			if (file.exists()) throw e;
+			// on a live wiki, files are deleted while the content is zipped
+			LOGGER.warn("Skipping file that was deleted during the wiki content download: {}", file);
+		}
 	}
 
 	private static boolean checkRights(Article article, UserActionContext context) {
 		return KnowWEUtils.canView(article, context);
+	}
+
+	/**
+	 * Discards everything written after {@link #abort()} and does not close its target then any more.
+	 */
+	private static class AbortableOutputStream extends OutputStream {
+
+		private final OutputStream target;
+		private boolean aborted = false;
+
+		AbortableOutputStream(OutputStream target) {
+			this.target = target;
+		}
+
+		void abort() {
+			aborted = true;
+		}
+
+		@Override
+		public void write(int b) throws IOException {
+			if (!aborted) target.write(b);
+		}
+
+		@Override
+		public void write(byte @NotNull [] b, int off, int len) throws IOException {
+			if (!aborted) target.write(b, off, len);
+		}
+
+		@Override
+		public void flush() throws IOException {
+			if (!aborted) target.flush();
+		}
+
+		@Override
+		public void close() throws IOException {
+			if (!aborted) target.close();
+		}
 	}
 
 	/**

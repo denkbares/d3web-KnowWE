@@ -74,8 +74,15 @@ public class CreateSnapshotAction extends SnapshotAction {
 		if (!wikiContentSnapshot.getParentFile().exists() || !wikiContentSnapshot.getParentFile().canWrite()) {
 			throw new IOException("Cannot write Snapshot file: " + wikiContentSnapshot.getAbsolutePath() + " (No write access to folder or file system error. Contact you administrator.)");
 		}
-		OutputStream output = new FileOutputStream(wikiContentSnapshot);
-		DownloadWikiZIPAction.writeWikiContentZipStreamToOutputStream(context, output, true, false);
+		try (OutputStream output = new FileOutputStream(wikiContentSnapshot)) {
+			DownloadWikiZIPAction.writeWikiContentZipStreamToOutputStream(context, output, true, false);
+		}
+		catch (IOException | RuntimeException e) {
+			// an incomplete snapshot must not remain, it would be offered for download and deployment
+			//noinspection ResultOfMethodCallIgnored
+			wikiContentSnapshot.delete();
+			throw e;
+		}
 		return wikiContentSnapshot.getAbsolutePath();
 	}
 }
