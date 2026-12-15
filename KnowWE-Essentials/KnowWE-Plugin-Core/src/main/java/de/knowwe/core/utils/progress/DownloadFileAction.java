@@ -40,6 +40,7 @@ public class DownloadFileAction extends AbstractAction {
 	private static final Set<File> allowedDirectories = new HashSet<>();
 	public static final String KEY_FILE = "file";
 	public static final String KEY_DELETE = "delete";
+	public static final String VALUE_DELETE_IF_COMPLETE = "complete";
 	public static final String KEY_DOWNLOAD_FILENAME = "name";
 	private static File defaultTempDirectory = null;
 
@@ -78,21 +79,60 @@ public class DownloadFileAction extends AbstractAction {
 			downloadFilename = file.getName();
 		}
 
-		writeFileToDownloadStream(context, file, downloadFilename, !"false".equalsIgnoreCase(deleteParameter));
+		writeFileToDownloadStream(context, file, downloadFilename, Delete.of(deleteParameter));
 	}
 
 	public static void writeFileToDownloadStream(UserActionContext context, File file, String downloadFilename, boolean deleteAfterStream) throws IOException {
-		try (InputStream in = new FileInputStream(file); OutputStream out = context.getOutputStream()) {
-			context.setContentType(BINARY);
-			context.setContentDisposition("attachment", downloadFilename);
-			Streams.stream(in, out);
+		writeFileToDownloadStream(context, file, downloadFilename, deleteAfterStream ? Delete.ALWAYS : Delete.NEVER);
+	}
+
+	public static void writeFileToDownloadStream(UserActionContext context, File file, String downloadFilename, Delete delete) throws IOException {
+		boolean complete = false;
+		try {
+			try (InputStream in = new FileInputStream(file); OutputStream out = context.getOutputStream()) {
+				context.setContentType(BINARY);
+				context.setContentDisposition("attachment", downloadFilename);
+				// with the length, the client and any proxy in between can detect a download that lost a part of the file
+				context.getResponse().setContentLengthLong(file.length());
+				Streams.stream(in, out);
+			}
+			// only reached if the response was also closed without an error
+			complete = true;
 		}
 		finally {
-			if (deleteAfterStream) {
+			if (delete == Delete.ALWAYS || (delete == Delete.IF_COMPLETE && complete)) {
 				//noinspection ResultOfMethodCallIgnored
 				file.delete();
 				file.deleteOnExit();
 			}
+		}
+	}
+
+	/**
+	 * Whether the file is deleted on the server when it is downloaded.
+	 */
+	public enum Delete {
+		/**
+		 * The file remains on the server.
+		 */
+		NEVER,
+		/**
+		 * The file is deleted even if the download fails. This is meant for temp files that are created for a single
+		 * download, and is the default if the request does not tell otherwise.
+		 */
+		ALWAYS,
+		/**
+		 * The file is only deleted after it has completely been sent, requested by {@link #VALUE_DELETE_IF_COMPLETE}.
+		 * This is meant for files where the download is the copy the user keeps: if the connection breaks, the file
+		 * on the server is the only intact one left. Note that the server cannot know whether the client received
+		 * and stored everything that has been sent.
+		 */
+		IF_COMPLETE;
+
+		static Delete of(String parameter) {
+			if ("false".equalsIgnoreCase(parameter)) return NEVER;
+			if (VALUE_DELETE_IF_COMPLETE.equalsIgnoreCase(parameter)) return IF_COMPLETE;
+			return ALWAYS;
 		}
 	}
 
