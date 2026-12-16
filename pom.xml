@@ -693,11 +693,6 @@
 			</dependency>
 			<dependency>
 				<groupId>com.denkbares</groupId>
-				<artifactId>denkbares-Git-Essentials</artifactId>
-				<version>${denkbares-Internals.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.denkbares</groupId>
 				<artifactId>denkbares-LuceneUtils</artifactId>
 				<version>${denkbares-Internals.version}</version>
 			</dependency>
@@ -879,6 +874,11 @@
 			<dependency>
 				<groupId>com.denkbares</groupId>
 				<artifactId>denkbares-Utils</artifactId>
+				<version>${denkbares-Commons.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.denkbares</groupId>
+				<artifactId>denkbares-Git-Essentials</artifactId>
 				<version>${denkbares-Commons.version}</version>
 			</dependency>
 			<dependency>

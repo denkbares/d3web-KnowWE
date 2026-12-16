@@ -292,7 +292,7 @@ Attachments werden `type:"attachment"`-Dokumente im selben Index, ein Doc je Anh
 3. **Kosten des gerenderten Previews.** Wiki-Syntax-Rendering pro Treffer ist deutlich teurer als ein Textsnippet. Deckel auf das sichtbare Fenster, Cache pro (sectionId, Rendering-Version), Textsnippet als Rückfallweg.
 4. **Erstaufbau bei 50 k Seiten.** ~500 000 Dokumente. Die Lucene-Hälfte ist 1–4 Minuten; die KDOM-Hälfte ist die unbekannte — dafür Messzeit einplanen.
 5. **CBX-Regression** durch Stufe 0. Absicherung ist der vorhandene Ranking-Test.
-6. `denkbares-Internals` (closed source) wird harte Dependency eines LGPL-KnowWE-Plugins. Präzedenzfall existiert (`denkbares-Git-Essentials` im Connector), gehört aber bewusst abgenickt.
+6. `denkbares-Internals` (closed source) wird harte Dependency eines LGPL-KnowWE-Plugins. Der frühere Präzedenzfall `denkbares-Git-Essentials` ist nach `denkbares-Commons` (open source) umgezogen, `denkbares-LuceneUtils` ist damit die einzige closed-source-Dependency von KnowWE.
 
 ---
 
