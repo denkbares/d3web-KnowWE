@@ -56,10 +56,5 @@
 			<groupId>de.uniwue.d3web</groupId>
 			<artifactId>KnowWE-Plugin-Ontology-MarkupSet</artifactId>
 		</dependency>
-		<dependency>
-			<groupId>com.denkbares</groupId>
-			<artifactId>denkbares-SemanticCore-Plugin-GraphDB</artifactId>
-			<scope>test</scope>
-		</dependency>
 	</dependencies>
 </project>

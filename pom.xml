@@ -118,7 +118,7 @@
 			CircuitLayouting -> Praline), die sonst guava 19.0-rc3 in den WAR zieht -->
 		<guava.version>33.6.0-jre</guava.version>
 		<antlr4.version>4.13.1</antlr4.version>
-		<rdf4j.version>4.3.15</rdf4j.version>
+		<rdf4j.version>5.3.3</rdf4j.version>
 		<poi.version>5.5.0</poi.version>
 		<quartz.version>2.3.2</quartz.version>
 		<saxon.version>9.7.0-19</saxon.version>
@@ -894,11 +894,6 @@
 			<dependency>
 				<groupId>com.denkbares</groupId>
 				<artifactId>denkbares-SemanticCore</artifactId>
-				<version>${denkbares-Commons.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.denkbares</groupId>
-				<artifactId>denkbares-SemanticCore-Plugin-GraphDB</artifactId>
 				<version>${denkbares-Commons.version}</version>
 			</dependency>
 			<dependency>

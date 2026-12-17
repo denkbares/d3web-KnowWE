@@ -71,10 +71,5 @@
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-csv</artifactId>
 		</dependency>
-		<dependency>
-			<groupId>com.denkbares</groupId>
-			<artifactId>denkbares-SemanticCore-Plugin-GraphDB</artifactId>
-			<scope>test</scope>
-		</dependency>
 	</dependencies>
 </project>

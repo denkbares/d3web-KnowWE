@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -157,11 +158,21 @@ public class OntologyMarkup extends DefaultMarkupPackageCompileType {
 				.map(RepositoryConfig::getName)
 				.sorted()
 				.toArray(String[]::new);
-		MARKUP.addAnnotation(ANNOTATION_RULE_SET, false, configNames)
+		// the names of the GraphDB rule sets are still accepted, they are replaced by their RDF4J counterparts
+		String[] aliasNames = RepositoryConfigs.getAliasNames().toArray(String[]::new);
+		String[] ruleSetNames = Stream.concat(Arrays.stream(configNames), Arrays.stream(aliasNames))
+				.toArray(String[]::new);
+		MARKUP.addAnnotation(ANNOTATION_RULE_SET, false, ruleSetNames)
 				.addIcon(Icon.COG.addTitle("Rule Set"))
 				.setDocumentation("The reasoning rule set to be used for this ontology.<br>" +
 								  "Choose one of the following: <ul>"
-								  + Arrays.stream(configNames).map(n -> "<li>" + n + "</li>").collect(Collectors.joining("\n")) + "</ul>");
+								  + Arrays.stream(configNames).map(n -> "<li>" + n + "</li>").collect(Collectors.joining("\n")) + "</ul>"
+								  + (aliasNames.length == 0 ? "" :
+						"The names of the former GraphDB rule sets are still accepted, the RDF4J rule set given in " +
+						"brackets is used instead: <ul>"
+						+ Arrays.stream(aliasNames)
+								.map(n -> "<li>" + n + " (" + RepositoryConfigs.getAlias(n) + ")</li>")
+								.collect(Collectors.joining("\n")) + "</ul>"));
 
 		MARKUP.addAnnotation(ANNOTATION_MULTI_DEF_MODE, false, MultiDefinitionMode.class)
 				.addIcon(Icon.ORDERED_LIST.addTitle("Multi-definition-mode"))
@@ -208,7 +219,7 @@ public class OntologyMarkup extends DefaultMarkupPackageCompileType {
 				.setExample("@export: car-ontology.ttl");
 		MARKUP.getAnnotation(ANNOTATION_EXPORT_DELAY).setExample("@exportDelay: 5min");
 		MARKUP.getAnnotation(ANNOTATION_TERM_MATCHING).setExample("@termMatching: " + CASE_INSENSITIVE);
-		MARKUP.getAnnotation(ANNOTATION_RULE_SET).setExample("@ruleset: OWL_HORST_OPTIMIZED");
+		MARKUP.getAnnotation(ANNOTATION_RULE_SET).setExample("@ruleset: OWL_HORST_RDF4J_OPTIMIZED");
 		MARKUP.getAnnotation(ANNOTATION_MULTI_DEF_MODE).setExample("@multiDefinitionMode: warn");
 		MARKUP.getAnnotation(ANNOTATION_REFERENCE_VALIDATION_MODE).setExample("@referenceValidationMode: error");
 		MARKUP.getAnnotation(ANNOTATION_DEFAULT_NAMESPACE).setExample("@defaultNamespace: car http://www.example.com/car#");
@@ -225,7 +236,7 @@ public class OntologyMarkup extends DefaultMarkupPackageCompileType {
 
 				@import: External Resources/skos.rdf
 				@defaultNamespace: car http://www.example.com/car#
-				@ruleset: OWL_HORST_OPTIMIZED
+				@ruleset: OWL_HORST_RDF4J_OPTIMIZED
 				%
 				""");
 		MARKUP.addExample("""
