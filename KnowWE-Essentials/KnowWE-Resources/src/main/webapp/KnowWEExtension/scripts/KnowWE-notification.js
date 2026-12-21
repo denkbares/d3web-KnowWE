@@ -150,7 +150,8 @@ KNOWWE.notification = function () {
 			const message = messages[index];
 			const dom = KNOWWE.notification._getDom();
 
-			// css
+			// css, only of the shown message: e.g. a success replacing a warning with the same id, or browsing the messages
+			dom.removeClass("notification-error notification-warn notification-success");
 			dom.addClass("notification-" + message.severity);
 
 			// title
