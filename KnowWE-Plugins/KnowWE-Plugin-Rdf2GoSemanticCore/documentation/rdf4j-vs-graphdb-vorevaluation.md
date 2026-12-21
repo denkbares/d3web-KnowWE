@@ -644,6 +644,40 @@ Reaktor-Schritte in 2,5 min, War mit 93 heute gebauten denkbares-Jars).
 
 Rohdaten: `bench-harness/results-2026-12-02/release-branch/`.
 
+## Nachtrag 21.12. (11): RDF4J 5.3.3, Gruppen in UNION-Zweigen (Branch `rdf4j-5.3.3`)
+
+Mit RDF4J 5.3.3 lief eine Abfrageform rund 100-mal langsamer als mit 4.3.15, bei gleichen Ergebnissen: eine Gruppe
+mit FILTER in einem UNION-Zweig, die mit einer außen gebundenen Variable betreten wird, zum Beispiel
+
+```sparql
+VALUES ?p { :a :b }
+{ ?x a :Sel ; ?p ?y . FILTER(STRLEN(?y) > 1) } UNION { ?x a :Other ; ?p ?y . FILTER(STRLEN(?y) > 1) }
+```
+
+Auf 800.000 Tripeln (20 Objekte je Klasse): 3 ms mit 4.3.15, 360 ms mit 5.3.3, jeweils mit unseren Bausteinen.
+Ebenso, wenn ein Muster vor der UNION die Variable bindet oder `VALUES` hinter der UNION steht. Schnell blieben die
+Formen ohne FILTER, ohne UNION, mit `VALUES` in jedem Zweig und mit dem FILTER hinter der UNION.
+
+- **Ursache:** Der `QueryJoinOptimizer` von RDF4J 5 multipliziert die Kosten eines Musters, von dem keine Variable
+  gebunden ist, mit den höchsten Kosten, die er bisher gewählt hat (`currentHighestCost`, gegen Kreuzprodukte). Der
+  Wert gilt für die ganze Abfrage und wird nie zurückgesetzt. In einer geschachtelten Gruppe sind es die Kosten der
+  Gruppe selbst, die gerade als Join-Argument gewählt wurde. Das Muster `?x a :Sel` (20 Treffer, keine gebundene
+  Variable) wird damit teurer als `?x ?p ?y` (alle Tripel der Prädikate, `?p` gebunden), und der Zweig beginnt mit
+  dem großen Muster. Auf oberster Ebene steht der Wert noch auf 1, dort passiert es nicht. GH-5444 ist ein anderer
+  Fall (Rückschritt 5.1.3 → 5.1.4); ohne unsere Bausteine verhalten sich 4.3.15 und 5.3.3 dabei gleich.
+- **Behebung:** Der `BoundJoinReplanner` plant zusätzlich jede Gruppe neu, die in einem anderen Knoten als einem
+  Join steckt (UNION-Zweig, OPTIONAL-Rumpf, Gruppe mit FILTER) und mit gebundenen Variablen betreten wird, mit
+  demselben Verfahren wie bisher. Die Gruppe wird dadurch so geplant wie auf oberster Ebene mit denselben gebundenen
+  Variablen. Gruppen ohne gebundene Variablen bleiben unberührt.
+- **Gemessen:** Die vier langsamen Varianten liegen bei 2 bis 5 ms (`rdf4j-vs-graphdb-material/union-join-order/`).
+  Gegenprobe mit dem Harness auf den CBX-Exporten (SSM-TAUROK, 17 Wiki-Abfragen auf drei Datenständen, 89
+  ConceptStore-Abfragen und Varianten): gleiche Ergebnisse, keine Abfrage langsamer, Summen der Mediane 286 → 273,
+  401 → 363 und 258 → 233 ms. Planungszeit über 112 Abfragen einschließlich der sechs KnowSEC-Übersichten:
+  154,6 → 159,5 ms. Das skalierte KnowSEC-Wiki stand für diese Messung nicht zur Verfügung.
+- **Wenn RDF4J das selbst behebt:** Die zweite Planung liefert dann dieselbe Reihenfolge wie die erste und kostet nur
+  noch die Planungszeit. `JoinPlanningOptimizersTest.groupInUnionIsPlannedOnItsOwnWithTheVariablesBoundBeforeIt`
+  prüft auch, dass RDF4J allein falsch beginnt, und wird dann rot: Der Zusatz kann raus.
+
 ## Nebenbefunde
 
 - `com.denkbares.utils.Stopwatch` misst mit `System.currentTimeMillis()`. In der VM springt die Uhr etwa alle 30 s
